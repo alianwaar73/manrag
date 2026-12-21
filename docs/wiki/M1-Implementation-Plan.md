@@ -2,7 +2,7 @@
 
 # M1 implementation plan
 
-**Stage:** In progress · **Next:** M1.2 · **Target:** Offline retrieval on the ThinkPad X240
+**Stage:** In progress · **Next:** M1.3 · **Target:** Offline retrieval on the ThinkPad X240
 
 M1 should let someone ask `manrag search 'what does -r do for grep?'` and inspect the passage that explains the flag. Every result needs a manual name and section, heading, source path and stable chunk ID. Answer generation belongs to M2.
 
@@ -11,7 +11,7 @@ The [M1 task](../CODEX_TASK_01.md) defines the deliverables. This page tracks th
 ## Progress
 
 - [x] [M1.1 · CLI boundaries and data types](#m11-cli-boundaries-and-data-types)
-- [ ] [M1.2 · Discovery and aliases](#m12-discovery-and-aliases)
+- [x] [M1.2 · Discovery and aliases](#m12-discovery-and-aliases)
 - [ ] [M1.3 · Rendering and normalization](#m13-rendering-and-normalization)
 - [ ] [M1.4 · Section and option chunks](#m14-section-and-option-chunks)
 - [ ] [M1.5 · Persistent Tantivy index](#m15-persistent-tantivy-index)
@@ -20,7 +20,7 @@ The [M1 task](../CODEX_TASK_01.md) defines the deliverables. This page tracks th
 
 ## M1.1 CLI boundaries and data types
 
-**Verified locally on 21 December 2026** in the `m1-retrieval-engine` working tree. The implementation is pending commit.
+**Verified locally on 21 December 2026** in the `m1-retrieval-engine` working tree. Pushed as [3402f8e](https://github.com/alianwaar73/manrag/commit/3402f8e12b580527383d871eaff89df826f9fadd).
 
 The executable parses arguments in `src/cli.rs`, dispatches commands and reports failures in `src/main.rs`, and runs the existing man-db commands in `src/commands.rs`. The public library in `src/lib.rs` exposes `ManPage` and `Chunk` from `src/man.rs` for the ingestion pipeline and integration tests.
 
@@ -52,11 +52,36 @@ The output, diagnostics and exit codes matched the pre-refactor CLI in 11 local 
 
 ## M1.2 Discovery and aliases
 
-Read roots from `manpath` in production and accept temporary roots in tests. Deduplicate equivalent roots, walk readable source directories and parse names, sections, locales and compression suffixes. Retain distinct provider paths. Preserve alias names for lookup while avoiding duplicate passages. Detect cycles, missing targets and paths that escape permitted roots. Include both symlinks and roff `.so` aliases in the fixtures.
+**Verified locally on 21 December 2026** in the `m1-retrieval-engine` working tree. The implementation is pending commit.
 
-**Rust concept.** An iterator can yield one candidate at a time. A `Result` lets the caller distinguish a failed scan from a successfully scanned empty directory. That distinction matters when deleting stale entries in M1.6.
+Use `manrag::discovery::discover()` to scan installed roots from `manpath`. Use `discover_in(roots)` for a controlled tree. Both return source metadata in deterministic path order. The installed scan can also fail before traversal if `manpath` fails.
 
-**Done when** synthetic trees produce the expected identities and aliases across repeated scans, including dotted names, section suffixes such as `3p`, duplicate roots and compressed sources.
+| Collection | Meaning |
+| --- | --- |
+| `pages` | Distinct installed sources with section, provider path, optional locale and a filesystem metadata fingerprint |
+| `aliases` | Alternate names and paths linked to their final discovered source |
+| `issues` | Paths that could not be read or resolved. Check these before inferring a deletion in M1.6. |
+
+**Rust concept.** The return type `io::Result<Discovery>` distinguishes failure to obtain roots from a completed scan. The `?` operator propagates the first kind of error. A failed directory or broken alias goes into `issues` so other roots can still contribute results.
+
+### Verify M1.2 locally
+
+```bash
+cargo run --example discover -- printf
+cargo test --test discovery
+cargo test --doc
+cargo doc --no-deps --open
+```
+
+The read-only example prints source, alias and issue counts, followed by paths matching the supplied name. Diagnostics go to standard error. In the generated documentation, open **manrag → discovery → discover_in** for a tested example that uses a temporary manual tree. The `discover` example is compiled without running a system scan during documentation tests.
+
+The seven integration tests exercise equivalent roots, sections, provider collisions, locales, gzip and xz, mixed symlink and roff chains, invalid names, malformed input, cycles and incomplete scans. The tests use the local `gzip` and `xz` programs. Formatting, Clippy with warnings denied, all 20 tests including documentation examples, and the documentation build passed.
+
+### Scan measurements and limits
+
+Three consecutive release runs on the X240 returned 10,390 sources, 3,675 aliases and 15 unresolved entries each. Elapsed times were 0.81, 0.82 and 0.81 seconds. The highest reported peak RSS was 8,368 KiB. These measurements cover discovery only, with the filesystem cache left in place. Broken links and targets outside the discovered set were reported and skipped.
+
+The scan retains metadata in memory. It checks standalone roff `.so` redirects up to 512 bytes on disk, reading at most 4 KiB of decoded text plus a sentinel byte. This avoids starting a decoder for every installed page. Larger candidates are treated as ordinary sources. A missing decoder for a small compressed candidate produces a scan issue. File aliases must resolve to another discovered source. Directory symlinks below the roots are skipped. Rendering and normalization are scheduled for M1.3.
 
 ## M1.3 Rendering and normalization
 
