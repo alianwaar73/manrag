@@ -2,7 +2,7 @@
 
 # M1 implementation plan
 
-**Stage:** Planning · **Next:** M1.1 · **Target:** Offline retrieval on the ThinkPad X240
+**Stage:** In progress · **Next:** M1.2 · **Target:** Offline retrieval on the ThinkPad X240
 
 M1 should let someone ask `manrag search 'what does -r do for grep?'` and inspect the passage that explains the flag. Every result needs a manual name and section, heading, source path and stable chunk ID. Answer generation belongs to M2.
 
@@ -10,7 +10,7 @@ The [M1 task](../CODEX_TASK_01.md) defines the deliverables. This page tracks th
 
 ## Progress
 
-- [ ] [M1.1 · CLI boundaries and data types](#m11-cli-boundaries-and-data-types)
+- [x] [M1.1 · CLI boundaries and data types](#m11-cli-boundaries-and-data-types)
 - [ ] [M1.2 · Discovery and aliases](#m12-discovery-and-aliases)
 - [ ] [M1.3 · Rendering and normalization](#m13-rendering-and-normalization)
 - [ ] [M1.4 · Section and option chunks](#m14-section-and-option-chunks)
@@ -20,13 +20,35 @@ The [M1 task](../CODEX_TASK_01.md) defines the deliverables. This page tracks th
 
 ## M1.1 CLI boundaries and data types
 
-Keep `main.rs` focused on dispatch and exit codes. Move `Cli` and `Commands` into `cli.rs` as the CLI grows. Use `lib.rs` to expose the ingestion functions needed by integration tests. Introduce modules when they gain a responsibility.
+**Verified locally on 21 December 2026** in the `m1-retrieval-engine` working tree. The implementation is pending commit.
 
-Define `ManPage` with a name, manual section, source path, optional locale and source fingerprint. Associate each `Chunk` with its page, heading, ordinal, normalized content, option spellings and stable ID.
+The executable parses arguments in `src/cli.rs`, dispatches commands and reports failures in `src/main.rs`, and runs the existing man-db commands in `src/commands.rs`. The public library in `src/lib.rs` exposes `ManPage` and `Chunk` from `src/man.rs` for the ingestion pipeline and integration tests.
 
-**Rust concept.** A `PathBuf` owns a filesystem path. A function can borrow it as `&Path` without copying it. Keep page metadata alive while indexing its chunks so each chunk can borrow the same metadata.
+**Rust concept.** A `ManPage` owns the source path, name, manual section, optional locale and fingerprint. Each `Chunk<'page>` borrows that page through `&'page ManPage`. The lifetime tells the compiler that the passage can only be used while the page is alive. Multiple chunks share the same metadata and each keeps its own heading, ordinal, text, literal options and citation ID.
 
-**Done when** regression tests cover `doctor`, `page` and `find`, including failures, and the types can represent both `printf(1)` and `printf(3)` from multiple providers.
+The tests supply synthetic IDs and fingerprints. Generating stable IDs and detecting changes belong to M1.4 and M1.6 respectively.
+
+### Verify M1.1 locally
+
+From the implementation checkout containing `tests/cli.rs` and `tests/metadata.rs`, run the following commands.
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+All three checks passed. The 10 tests include two identifier tests, six CLI tests and two metadata tests. The CLI tests run the executable against controlled replacements for `man`, `apropos` and `manpath`. They cover missing tools, unsafe names and sections, argument boundaries and subprocess failures. The metadata tests cover section and provider collisions, locales and shared provenance.
+
+To try the installed tools directly, run these commands.
+
+```bash
+cargo run -- doctor
+cargo run -- page --section 5 passwd
+cargo run -- find 'network'
+```
+
+The output, diagnostics and exit codes matched the pre-refactor CLI in 11 local comparisons. The available commands are still `doctor`, `page` and `find`.
 
 ## M1.2 Discovery and aliases
 
