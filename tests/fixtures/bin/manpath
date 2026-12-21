@@ -1,0 +1,6 @@
+#!/bin/sh
+if [ "$1" = "--version" ]; then
+    echo "manpath fixture"
+else
+    echo "/fixture/man:/fixture/local/man"
+fi

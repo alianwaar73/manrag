@@ -1,0 +1,7 @@
+#!/bin/sh
+if [ "$1" = "--version" ]; then
+    echo "man fixture"
+    exit 0
+fi
+printf 'width=%s sgr=%s\n' "$MANWIDTH" "$GROFF_NO_SGR"
+printf '[%s]\n' "$@"
