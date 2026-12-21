@@ -11,7 +11,8 @@ pub struct ManPage {
     pub source_path: PathBuf,
     /// Locale of a translated manual, or `None` for an unlocalized source.
     pub locale: Option<String>,
-    /// Version of the source used to detect changes during index refresh.
+    /// Opaque filesystem metadata fingerprint. Compare for equality only.
+    /// This is a change hint, not a content hash or a chunk ID.
     pub source_fingerprint: String,
 }
 
