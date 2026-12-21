@@ -2,7 +2,7 @@
 
 # M1 implementation plan
 
-**Stage:** In progress · **Next:** M1.3 · **Target:** Offline retrieval on the ThinkPad X240
+**Stage:** In progress · **Next:** M1.4 · **Target:** Offline retrieval on the ThinkPad X240
 
 M1 should let someone ask `manrag search 'what does -r do for grep?'` and inspect the passage that explains the flag. Every result needs a manual name and section, heading, source path and stable chunk ID. Answer generation belongs to M2.
 
@@ -12,7 +12,7 @@ The [M1 task](../CODEX_TASK_01.md) defines the deliverables. This page tracks th
 
 - [x] [M1.1 · CLI boundaries and data types](#m11-cli-boundaries-and-data-types)
 - [x] [M1.2 · Discovery and aliases](#m12-discovery-and-aliases)
-- [ ] [M1.3 · Rendering and normalization](#m13-rendering-and-normalization)
+- [x] [M1.3 · Rendering and normalization](#m13-rendering-and-normalization)
 - [ ] [M1.4 · Section and option chunks](#m14-section-and-option-chunks)
 - [ ] [M1.5 · Persistent Tantivy index](#m15-persistent-tantivy-index)
 - [ ] [M1.6 · Incremental updates and status](#m16-incremental-updates-and-status)
@@ -52,7 +52,7 @@ The output, diagnostics and exit codes matched the pre-refactor CLI in 11 local 
 
 ## M1.2 Discovery and aliases
 
-**Verified locally on 21 December 2026** in the `m1-retrieval-engine` working tree. The implementation is pending commit.
+**Verified locally on 21 December 2026** in the `m1-retrieval-engine` working tree. Pushed as [f3674ac](https://github.com/alianwaar73/manrag/commit/f3674aca5ea16c4a6f76523796484876fc830dfa).
 
 Use `manrag::discovery::discover()` to scan installed roots from `manpath`. Use `discover_in(roots)` for a controlled tree. Both return source metadata in deterministic path order. The installed scan can also fail before traversal if `manpath` fails.
 
@@ -81,17 +81,40 @@ The seven integration tests exercise equivalent roots, sections, provider collis
 
 Three consecutive release runs on the X240 returned 10,390 sources, 3,675 aliases and 15 unresolved entries each. Elapsed times were 0.81, 0.82 and 0.81 seconds. The highest reported peak RSS was 8,368 KiB. These measurements cover discovery only, with the filesystem cache left in place. Broken links and targets outside the discovered set were reported and skipped.
 
-The scan retains metadata in memory. It checks standalone roff `.so` redirects up to 512 bytes on disk, reading at most 4 KiB of decoded text plus a sentinel byte. This avoids starting a decoder for every installed page. Larger candidates are treated as ordinary sources. A missing decoder for a small compressed candidate produces a scan issue. File aliases must resolve to another discovered source. Directory symlinks below the roots are skipped. Rendering and normalization are scheduled for M1.3.
+The scan retains metadata in memory. It checks standalone roff `.so` redirects up to 512 bytes on disk, reading at most 4 KiB of decoded text plus a sentinel byte. This avoids starting a decoder for every installed page. Larger candidates are treated as ordinary sources. A missing decoder for a small compressed candidate produces a scan issue. File aliases must resolve to another discovered source. Directory symlinks below the roots are skipped. An **alias** gives a manual another lookup name. A filesystem symlink points to another file. In **roff**, the typesetting language used for many manuals, the request `.so man1/real.1` includes another source. When that is the only substantive line, discovery treats the file as an alias and resolves it against the scanned sources.
+
+**RSS** means resident set size, the portion of a process's memory currently in physical RAM. For the release runs, `/usr/bin/time -v target/release/examples/discover printf` reports elapsed time and maximum resident set size. The peak of 8,368 KiB is about 8.17 MiB. This figure does not sum all simultaneously running processes.
 
 ## M1.3 Rendering and normalization
 
-Render each discovered source by path using the local formatter. Pass arguments separately through `std::process::Command`, with option termination before the path. Bound captured output and report failures with the source path. Treat all input and rendered text as untrusted data.
+**Verified locally on 21 December 2026** in the `m1-retrieval-engine` working tree. The implementation is pending commit.
 
-Keep text cleanup independent of process execution. Strip overstrikes, terminal controls and repeated headers or footers while retaining indentation, Unicode, headings and the spelling of flags.
+The library takes one discovered source at a time. For an alias, pass the page at its resolved target path.
 
-**Rust concept.** A child process emits bytes. Decode them deliberately at the rendering boundary so the normalizer can work with a borrowed `&str` and return clean text.
+1. `render::render(&page)` checks the source path and uses `man -l -R UTF-8 -- PATH` to decode local roff, including compressed files.
+2. Direct file includes and external-command requests are rejected. The checked bytes go to the formatter through standard input. The formatter uses an 88-column width, with automatic hyphenation and justification disabled.
+3. `normalize::normalize(&text)` removes terminal sequences, overstrikes and matching page banners. It preserves indentation, Unicode, option spellings and paragraph boundaries.
 
-**Done when** fixtures cover a missing formatter, empty and malformed input, oversized output, compressed pages, malicious filenames, Unicode and long options. Verify that no shell command runs from a filename or page body.
+**Rust concept.** The renderer borrows a `&ManPage` and returns an owned `String` inside `io::Result`. A writer thread feeds standard input while the caller drains output. Otherwise a full pipe in each direction could leave the two processes waiting for each other.
+
+### Verify M1.3 locally
+
+```bash
+cargo run --example render -- grep 1
+cargo run --example render -- printf 1
+cargo run --example render -- printf 3
+cargo test --test render --test normalize
+cargo test --doc
+cargo doc --no-deps --open
+```
+
+The example selects an unlocalized source, prints its path to standard error and writes the cleaned text to standard output. Open **manrag → normalize → normalize** in rustdoc for an executable cleanup example.
+
+All 33 tests passed, including four rustdoc examples. Formatting, Clippy with warnings denied and the documentation build passed. Plain, gzip and xz versions of the synthetic fixture produced identical output. Eight installed pages were checked. Three release example runs on the X240 took 0.86–0.96 seconds with maximum reported RSS of 8,476 KiB. Each run included full discovery and rendering one page.
+
+### Current limits
+
+Each man-db stage has a 4 MiB output cap and a 10-second timeout, with a one-second grace period before forced termination. These limits bound captured output and time. Peak memory also includes buffers and child processes. The renderer requires Ubuntu's local `man` and `timeout` tools. It reports errors with the source path for unsupported input, including manuals that require embedded includes or lack a recognized man or mdoc title or heading. The direct request check recognizes a limited set of literal roff requests.
 
 ## M1.4 Section and option chunks
 
