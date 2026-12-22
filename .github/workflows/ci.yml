@@ -1,0 +1,45 @@
+name: Rust CI
+
+"on":
+  pull_request:
+    branches: [main, m1-retrieval-engine]
+  push:
+    branches: [main, m1-retrieval-engine]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check toolchain and local manual tools
+        run: |
+          rustc --version
+          cargo --version
+          man --version
+          groff --version
+          gzip --version
+          xz --version
+          timeout --version
+      - name: Fetch locked dependencies
+        run: cargo fetch --locked --target x86_64-unknown-linux-gnu
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Run Clippy
+        run: cargo clippy --locked --offline --all-targets -- -D warnings
+      - name: Run tests and rustdoc examples
+        run: cargo test --locked --offline
+      - name: Build API documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --locked --offline --no-deps
