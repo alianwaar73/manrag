@@ -1,7 +1,26 @@
-//! Interactive commands backed by the installed man-db tools.
+//! CLI handlers for the installed man-db tools and local index.
 
 use std::error::Error;
 use std::process::Command;
+
+pub(crate) fn index(
+    data_dir: Option<std::path::PathBuf>,
+    rebuild: bool,
+) -> Result<(), Box<dyn Error>> {
+    let data = match data_dir {
+        Some(dir) => dir,
+        None => manrag::index::store::default_data_dir()?,
+    };
+    let stats = manrag::index::build(&data, rebuild, |warning| eprintln!("manrag: {warning}"))?;
+    println!(
+        "Indexed {} pages ({} chunks), skipped {} pages. Index: {:?}",
+        stats.pages,
+        stats.chunks,
+        stats.skipped,
+        data.join("index/current")
+    );
+    Ok(())
+}
 
 fn run_command(program: &str, args: &[&str]) -> Result<String, Box<dyn Error>> {
     let output = Command::new(program)
@@ -41,7 +60,7 @@ pub(crate) fn doctor() -> Result<(), Box<dyn Error>> {
     }
     let paths = run_command("manpath", &[])?;
     println!("MANPATH: {}", paths.trim());
-    println!("Stage 0 ready. Full-text indexing, retrieval and local LLM integration come next.");
+    println!("Manual tools ready. Use 'manrag index' to build a local full-text index.");
     Ok(())
 }
 

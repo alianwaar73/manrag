@@ -7,8 +7,8 @@
 - [ ] Create local Git repository and publish controlled GitHub remote.
 
 ## M1 — Local document ingestion and lexical retrieval
-- [ ] `manrag index` discovers and safely formats local installed pages.
-- [ ] Preserve manual name, section, path, heading, locale, and stable chunk ID.
+- [x] `manrag index` discovers and safely formats local installed pages.
+- [x] Preserve manual name, section, path, heading, locale, and stable chunk ID.
 - [ ] Persist BM25 index using Tantivy with rebuild/incremental strategy.
 - [ ] `manrag search "how do I ..."` returns ranked snippets and provenance.
 - [ ] Tested section collisions, aliases, compressed files, control chars, and malformed pages.

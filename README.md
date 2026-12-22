@@ -1,7 +1,7 @@
 # manrag — Local Linux Man-page Assistant
 
 **Project kickoff: 12 November 2026**  
-**Status:** Stage 0 scaffold. **This is not yet a RAG system.**
+**Status** M1.5 implements local indexing. Ranked CLI search and answer generation are still planned.
 
 `manrag` aims to explain installed Linux manual pages in natural language, fully offline at runtime, with auditable citations into the exact local manuals used. Designed first for an older Ubuntu laptop and ultimately as a publicly installable, production-grade Rust utility.
 
@@ -15,16 +15,24 @@
 - Never present generated commands as safe to run without inspecting their effects.
 - Package to be tested, documented, reproducible, and distributable under the MIT license.
 
-## Stage-0 features (implemented in scaffold)
+## Available commands
 
 ```bash
 manrag doctor                  # inspect man-db prerequisites
 manrag page ls                 # inspect locally formatted ls(1)
 manrag page --section 5 passwd # disambiguate a section
 manrag find 'network'          # apropos description search (NOT RAG)
+manrag index                   # build a local Tantivy index from manpath
+manrag index --rebuild         # replace it after checking the new index
 ```
 
 `find` relies on system `apropos` and searches NAME/description metadata only. It is not semantic search. `page` relies on local `man` output and formatting, not a parsed document index.
+
+### Indexing
+
+The initial build formats installed manuals one at a time. It can take several minutes on a large installation. Review warnings for skipped sources. A second `index` requires `--rebuild` until incremental refresh is implemented. A rebuild temporarily needs space for both indexes. If the build fails or produces no passages, the previous index stays active.
+
+By default the index lives under `$XDG_DATA_HOME/manrag/index`, falling back to `~/.local/share/manrag/index`. Use `--data-dir DIR` to override the manrag data directory. Choose a private directory outside Git and the system manual tree.
 
 ## Ubuntu 26.04 development setup
 
@@ -62,9 +70,29 @@ cargo install --path . --locked
 
 The commands above require internet on first dependency resolution unless the Cargo dependencies are already cached. The **deployed runtime** must work fully offline.
 
-## Next milestone — full-text retrieval
+### Checking indexing on a small machine
 
-Implement `manrag index`, `manrag search "<natural language question>"`, and citation-rich snippets using rendered local man-page sections plus a Tantivy BM25 index. No embeddings or language model are needed to prove the ingestion/retrieval path. See `docs/ROADMAP.md` and `docs/CODEX_TASK_01.md`.
+The checkout defaults to one Cargo build job. Development builds retain debug information for manrag and omit it for dependencies. Run one Cargo command at a time on the X240. Each concurrent Cargo invocation has its own job limit.
+
+After fetching the locked dependencies, run this isolated check from the repository root. It uses synthetic manuals, reopens the index in a separate process, checks citations and exercises failed and successful rebuilds. The temporary data is removed automatically.
+
+```bash
+cargo test --locked --offline --test index_cli -- --test-threads=1 --nocapture
+```
+
+For a manual smoke test, the following commands keep all generated files under a fresh temporary directory. The `MANPATH` override limits both builds to the fixture.
+
+```bash
+cargo build --locked --offline
+demo_dir=$(mktemp -d)
+mkdir -p "$demo_dir/manuals/man1"
+cp tests/fixtures/demo.1 "$demo_dir/manuals/man1/"
+MANPATH="$demo_dir/manuals" target/debug/manrag index --data-dir "$demo_dir/data"
+MANPATH="$demo_dir/manuals" target/debug/manrag index --data-dir "$demo_dir/data" --rebuild
+du -sh "$demo_dir/data/index"
+```
+
+See [ADR 0003](docs/adr/0003-tantivy-index.md) for the schema and build measurements. Incremental refresh and `status` follow in M1.6, then ranked `search` with citations in M1.7.
 
 ## Future natural-language interaction (design target, not yet implemented)
 

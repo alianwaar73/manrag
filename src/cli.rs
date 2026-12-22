@@ -17,6 +17,15 @@ pub(crate) struct Cli {
 pub(crate) enum Commands {
     /// Check the local prerequisites and manual-page directories.
     Doctor,
+    /// Build the local full-text manual index.
+    Index {
+        /// Replace the current index after verifying the new build.
+        #[arg(long)]
+        rebuild: bool,
+        /// Override the manrag data directory for this build.
+        #[arg(long, value_name = "DIR")]
+        data_dir: Option<std::path::PathBuf>,
+    },
     /// Display an installed manual page with the system man formatter.
     Page {
         /// Manual page name, e.g. ls, ssh, git-commit.
