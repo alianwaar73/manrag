@@ -2,7 +2,7 @@
 
 `manrag` is an offline Rust CLI for exploring the Linux manuals installed on your machine. Its first target is a Lenovo ThinkPad X240 running Ubuntu. The project wiki tracks what we are building, how it works and what we have verified.
 
-**M1 is underway.** [M1.4 · Section and option chunks](M1-Implementation-Plan.md#m14-section-and-option-chunks) passed local verification. Next up is [M1.5 · Persistent Tantivy index](M1-Implementation-Plan.md#m15-persistent-tantivy-index).
+**M1 is underway.** [M1.4 · Section and option chunks](M1-Implementation-Plan.md#m14-section-and-option-chunks) passed local checks and [Rust CI](https://github.com/alianwaar73/manrag/actions/runs/51050374134). Work has started on [M1.5 · Persistent Tantivy index](M1-Implementation-Plan.md#m15-persistent-tantivy-index).
 
 ## Start here
 

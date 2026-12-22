@@ -2,7 +2,7 @@
 
 # M1 implementation plan
 
-**Stage:** In progress · **Next:** M1.5 · **Target:** Offline retrieval on the ThinkPad X240
+**Stage:** In progress · **Current:** M1.5 · **Target:** Offline retrieval on the ThinkPad X240
 
 M1 should let someone ask `manrag search 'what does -r do for grep?'` and inspect the passage that explains the flag. Every result needs a manual name and section, heading, source path and stable chunk ID. Answer generation belongs to M2.
 
@@ -13,7 +13,7 @@ The [M1 task](../CODEX_TASK_01.md) defines the deliverables. This page tracks th
 - [x] [M1.1 · CLI boundaries and data types](#m11-cli-boundaries-and-data-types)
 - [x] [M1.2 · Discovery and aliases](#m12-discovery-and-aliases)
 - [x] [M1.3 · Rendering and normalization](#m13-rendering-and-normalization)
-- [x] [M1.4 · Section and option chunks](#m14-section-and-option-chunks)
+- [x] [M1.4 · Section and option chunks](#m14-section-and-option-chunks) · [`adc43be`](https://github.com/alianwaar73/manrag/commit/adc43bea4d188b03201cae65de6358c27a81b927)
 - [ ] [M1.5 · Persistent Tantivy index](#m15-persistent-tantivy-index)
 - [ ] [M1.6 · Incremental updates and status](#m16-incremental-updates-and-status)
 - [ ] [M1.7 · Ranked search and evaluation](#m17-ranked-search-and-evaluation)
@@ -144,9 +144,11 @@ The example lists citation metadata for the selected manual. Supply an exact fla
 
 ### Pull requests and checks
 
-M1 work accumulates on `m1-retrieval-engine`. The completed milestone goes into `main` via one PR before M2. The implementation checkout includes `CONTRIBUTING.md` and `.github/workflows/ci.yml`. All 40 local tests, formatting, Clippy and the rustdoc build passed. The workflow commands ran locally. Hosted verification starts after the workflow is pushed.
+M1 work accumulates on `m1-retrieval-engine`. The completed milestone goes into `main` via one PR before M2. [`3756b72`](https://github.com/alianwaar73/manrag/commit/3756b72645f8d1ec2fb7925455dc57e0008eeaea) added the [contribution guide](https://github.com/alianwaar73/manrag/blob/m1-retrieval-engine/CONTRIBUTING.md) and [Rust CI workflow](https://github.com/alianwaar73/manrag/blob/m1-retrieval-engine/.github/workflows/ci.yml). The [first hosted push run](https://github.com/alianwaar73/manrag/actions/runs/51050374134) passed on [`adc43be`](https://github.com/alianwaar73/manrag/commit/adc43bea4d188b03201cae65de6358c27a81b927). Verify the milestone PR and the merged `main` branch separately.
 
 ## M1.5 Persistent Tantivy index
+
+**In progress.** Local tests cover streaming passages with aliases, private XDG storage, writer contention and preservation of the last generation on errors. The Tantivy dependency, CLI and cross-process lookup still need verification.
 
 Validate a current Tantivy release against the Rust toolchain and the X240. Inspect enabled features, dependency count, clean build time and peak memory before pinning the release. Stop and report incompatible APIs or unexpectedly high costs. Record the decision in ADR 0003 and commit `Cargo.lock`.
 
