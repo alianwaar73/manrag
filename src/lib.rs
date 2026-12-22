@@ -5,7 +5,9 @@
 //! identifies a source whose metadata can be shared by several [`Chunk`]s.
 //! Use [`render::render`] to format one discovered source. For text that has
 //! already been formatted, [`normalize::normalize`] works entirely in memory.
+//! Iterate over [`chunk::chunks`] to consume one passage at a time.
 
+pub mod chunk;
 pub mod discovery;
 mod man;
 pub mod normalize;
