@@ -2,7 +2,7 @@
 
 `manrag` is an offline Rust CLI for exploring the Linux manuals installed on your machine. Its first target is a Lenovo ThinkPad X240 running Ubuntu. The project wiki tracks what we are building, how it works and what we have verified.
 
-**M1 is underway.** [M1.4 · Section and option chunks](M1-Implementation-Plan.md#m14-section-and-option-chunks) passed local checks and [Rust CI](https://github.com/alianwaar73/manrag/actions/runs/51050374134). Work has started on [M1.5 · Persistent Tantivy index](M1-Implementation-Plan.md#m15-persistent-tantivy-index).
+**M1 is underway.** [M1.5 · Persistent Tantivy index](M1-Implementation-Plan.md#m15-persistent-tantivy-index) passed local checks on the X240. Next up is [M1.6 · Incremental updates and status](M1-Implementation-Plan.md#m16-incremental-updates-and-status).
 
 ## Start here
 
@@ -17,12 +17,13 @@
 
 `manrag doctor` checks the local manual tools and paths. `manrag page --section 5 passwd` displays a specific installed manual. `manrag find 'network'` searches names and short descriptions using `apropos`.
 
-## What M1 adds
+The M1.5 checkout adds `manrag index` for the first build and `manrag index --rebuild` to replace it. A successful rebuild switches to the new index only after it has been reopened and verified. See [how Tantivy works](Tantivy.md) and [X240 measurements](Evaluation.md).
+
+## Remaining M1 work
 
 | Planned command | Purpose |
 | --- | --- |
-| `manrag index` | Discover installed pages and refresh a local full-text index |
-| `manrag index --rebuild` | Replace the index with a fresh build |
+| `manrag index` on an existing index | Refresh changed sources incrementally |
 | `manrag status` | Report the index location, version, counts and freshness |
 | `manrag search 'what does -r do for grep?'` | Rank passages and cite the manual, section, heading, source path and chunk ID |
 

@@ -31,25 +31,26 @@ In `what does -r do for grep?`, the user wants the literal flag `-r`. The defaul
 
 Extract option spellings before processing prose. Match them exactly and give passages from the named command extra weight. Test short flags, long flags, punctuation and mixed case independently. See [Tantivy tokenizers](https://docs.rs/tantivy/latest/tantivy/tokenizer/) and [query syntax](https://docs.rs/tantivy/latest/tantivy/query/struct.QueryParser.html).
 
-## Proposed schema
+## Index schema
 
 The **schema** defines the fields on a document. An indexed field supports matching. A stored field can be read back to display a result or inspect its source. A field can serve both purposes.
 
-| Field | Proposed treatment | Reason |
+| Field | Treatment | Reason |
 | --- | --- | --- |
 | `page_name`, `manual_section` | Exact, stored | Distinguish commands and sections such as `printf(1)` and `printf(3)` |
 | `heading`, `content` | Full text, stored | Rank passages and display the evidence |
 | `options` | Exact, multiple values, stored | Preserve case and punctuation for every spelling |
 | `source_path`, `locale` | Exact, stored | Identify the installed provider and language |
 | `chunk_id` | Exact, stored | Cite the same passage across unchanged rebuilds |
-| `source_fingerprint` | Stored, evaluate exact indexing | Detect changed sources during refresh |
+| `ordinal`, `source_fingerprint` | Stored | Identify passage order and support later change detection |
+| `alias`, `alias_with_section` | Exact, multiple values, stored | Match alternate names without adding duplicate passages |
 
 The chunk ID identifies evidence. The source fingerprint answers a different question, whether an installed source needs to be processed again. A document's internal Tantivy address may change when the index is reorganized, so citations use the application's stable chunk ID.
 
-## Decisions to verify in M1.5
+## Persistence in M1.5
 
-- Which release and feature set build reliably within the X240's resources? Evaluate 0.27.0 as an initial candidate and confirm compatibility before pinning.
-- Which metadata fields require exact lookup, and how much space does each add?
-- How should source and alias fingerprints be committed so an interrupted update can be retried safely?
+The project pins [Tantivy 0.27.0](https://github.com/quickwit-oss/tantivy/blob/0.27.0/Cargo.toml) with `mmap` and `lz4-compression`. Memory mapping supports the on-disk index and LZ4 compresses stored documents. Source paths use raw Unix bytes so every path survives a round trip.
 
-Record accepted choices in the repository's [architecture decision records](../adr/). Start with the [Rust and BM25 decision](../adr/0001-rust-bm25-first.md) and the [Tantivy library overview](https://docs.rs/tantivy/latest/tantivy/).
+The writer stores `manrag-v1` as the commit payload. A new reader reopens the candidate directory before publication. A version, schema or count mismatch aborts publication. After verification a single rename switches `index/current` to the new generation. This temporarily requires disk space for two indexes.
+
+See the [M1.5 verification steps](M1-Implementation-Plan.md#m15-persistent-tantivy-index) and [X240 measurements](Evaluation.md). M1.6 will address source and alias freshness during incremental updates.

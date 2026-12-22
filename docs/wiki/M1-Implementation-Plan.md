@@ -2,7 +2,7 @@
 
 # M1 implementation plan
 
-**Stage:** In progress · **Current:** M1.5 · **Target:** Offline retrieval on the ThinkPad X240
+**Stage:** In progress · **Next:** M1.6 · **Target:** Offline retrieval on the ThinkPad X240
 
 M1 should let someone ask `manrag search 'what does -r do for grep?'` and inspect the passage that explains the flag. Every result needs a manual name and section, heading, source path and stable chunk ID. Answer generation belongs to M2.
 
@@ -14,7 +14,7 @@ The [M1 task](../CODEX_TASK_01.md) defines the deliverables. This page tracks th
 - [x] [M1.2 · Discovery and aliases](#m12-discovery-and-aliases)
 - [x] [M1.3 · Rendering and normalization](#m13-rendering-and-normalization)
 - [x] [M1.4 · Section and option chunks](#m14-section-and-option-chunks) · [`adc43be`](https://github.com/alianwaar73/manrag/commit/adc43bea4d188b03201cae65de6358c27a81b927)
-- [ ] [M1.5 · Persistent Tantivy index](#m15-persistent-tantivy-index)
+- [x] [M1.5 · Persistent Tantivy index](#m15-persistent-tantivy-index)
 - [ ] [M1.6 · Incremental updates and status](#m16-incremental-updates-and-status)
 - [ ] [M1.7 · Ranked search and evaluation](#m17-ranked-search-and-evaluation)
 
@@ -148,15 +148,22 @@ M1 work accumulates on `m1-retrieval-engine`. The completed milestone goes into 
 
 ## M1.5 Persistent Tantivy index
 
-**In progress.** Local tests cover streaming passages with aliases, private XDG storage, writer contention and preservation of the last generation on errors. The Tantivy dependency, CLI and cross-process lookup still need verification.
+**Verified locally on 22 December 2026** in the `m1-retrieval-engine` checkout. The milestone commit and hosted checks are pending.
 
-Validate a current Tantivy release against the Rust toolchain and the X240. Inspect enabled features, dependency count, clean build time and peak memory before pinning the release. Stop and report incompatible APIs or unexpectedly high costs. Record the decision in ADR 0003 and commit `Cargo.lock`.
+The CLI streams discovered passages to Tantivy 0.27.0 with one indexing thread and a 32 MiB writer budget. Each passage becomes a document with [stored evidence and exact metadata](Tantivy.md#index-schema). Files live under `$XDG_DATA_HOME/manrag/index` or `~/.local/share/manrag/index`. Use `--data-dir DIR` for an isolated run. Repeating an initial build requires `--rebuild` until M1.6.
 
-Implement `manrag index` and `manrag index --rebuild`. Write one document per chunk using the [proposed schema](Tantivy.md#proposed-schema). Use a private directory under `$XDG_DATA_HOME/manrag`, falling back to `~/.local/share/manrag`. Allow an isolated test directory. Build a replacement index separately and publish it only after a successful commit and reopen.
+**Rust concept.** A build owns a private staging directory and writer lock. Returning early with `?` drops those resources and removes the unfinished build. An explicit Tantivy commit persists the passages and schema version. Once the writer is gone, a new reader checks the schema, version and document count. Renaming a symlink then publishes the verified generation.
 
-**Rust concept.** Scope determines when buffers and writer handles are released. Treat a successful explicit commit as the point at which indexed changes become available to readers.
+### Verify M1.5 locally
 
-**Done when** a second process can reopen a fixture index and retrieve a known chunk with all citation fields. A failed rebuild must leave the previous index usable.
+With the locked dependencies cached, run these commands one at a time on the X240.
+
+```bash
+cargo test --locked --offline --test index_cli -- --test-threads=1 --nocapture
+cargo doc --locked --offline --no-deps --open
+```
+
+The CLI runs in a child process. The parent reopens the index and retrieves the synthetic `demo(1)` passage under `OPTIONS`. The checks verify the citation, case-sensitive flags, aliases, prose lookup and continued access after a failed rebuild. The temporary path and chunk ID vary between runs. See [build and runtime measurements](Evaluation.md).
 
 ## M1.6 Incremental updates and status
 
