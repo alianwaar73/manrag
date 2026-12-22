@@ -2,7 +2,7 @@
 
 # M1 implementation plan
 
-**Stage:** In progress · **Next:** M1.4 · **Target:** Offline retrieval on the ThinkPad X240
+**Stage:** In progress · **Next:** M1.5 · **Target:** Offline retrieval on the ThinkPad X240
 
 M1 should let someone ask `manrag search 'what does -r do for grep?'` and inspect the passage that explains the flag. Every result needs a manual name and section, heading, source path and stable chunk ID. Answer generation belongs to M2.
 
@@ -13,7 +13,7 @@ The [M1 task](../CODEX_TASK_01.md) defines the deliverables. This page tracks th
 - [x] [M1.1 · CLI boundaries and data types](#m11-cli-boundaries-and-data-types)
 - [x] [M1.2 · Discovery and aliases](#m12-discovery-and-aliases)
 - [x] [M1.3 · Rendering and normalization](#m13-rendering-and-normalization)
-- [ ] [M1.4 · Section and option chunks](#m14-section-and-option-chunks)
+- [x] [M1.4 · Section and option chunks](#m14-section-and-option-chunks)
 - [ ] [M1.5 · Persistent Tantivy index](#m15-persistent-tantivy-index)
 - [ ] [M1.6 · Incremental updates and status](#m16-incremental-updates-and-status)
 - [ ] [M1.7 · Ranked search and evaluation](#m17-ranked-search-and-evaluation)
@@ -87,7 +87,7 @@ The scan retains metadata in memory. It checks standalone roff `.so` redirects u
 
 ## M1.3 Rendering and normalization
 
-**Verified locally on 21 December 2026** in the `m1-retrieval-engine` working tree. The implementation is pending commit.
+**Verified locally on 21 December 2026** in the `m1-retrieval-engine` working tree. Pushed as [28d2768](https://github.com/alianwaar73/manrag/commit/28d2768407523c549c86f5008dd181abe83511a8).
 
 The library takes one discovered source at a time. For an alias, pass the page at its resolved target path.
 
@@ -118,17 +118,37 @@ Each man-db stage has a 4 MiB output cap and a 10-second timeout, with a one-sec
 
 ## M1.4 Section and option chunks
 
-Group text by heading and keep option definitions with their descriptions. Split long passages at paragraph or line boundaries, with a safe fallback for long unbroken text. Start with a 2–4 KiB target and measure its effect on retrieval. Preserve text from pages with unusual or missing headings.
+**Verified locally on 22 December 2026** in the `m1-retrieval-engine` working tree. The implementation is pending commit.
 
-Derive stable IDs from the canonical source path, section, heading, chunk ordinal and normalized content. Document the hash and field encoding so IDs can be reproduced across processes.
+Pass the discovered source and normalized text to `manrag::chunk::chunks(&page, &text)`. The iterator yields passages in reading order. Each passage borrows its source and owns its heading, text, ordinal, exact option spellings and citation ID. A consumer can write each passage to an index as it arrives.
 
-**Rust concept.** An enum can represent the parser's current context, such as a paragraph or option block. Pattern matching makes the transitions testable. UTF-8 strings must be split at character boundaries.
+### Passage boundaries
 
-**Done when** identical input yields identical chunks and IDs across runs, long blocks remain bounded and tests distinguish `-r`, `-R` and `--recursive`.
+Short uppercase headings at the left margin start a section. Before the first recognized heading, the label is `UNSECTIONED`. An option definition starts a new block. The chunker keeps its description together when possible and carries the option spellings into continuation chunks. Unusual headings and deeply indented option labels can be treated as prose.
+
+Content is capped at 4,096 bytes. For longer blocks, the iterator looks for a paragraph break, a line break or whitespace in the second half of that window. If none is available, Rust's `floor_char_boundary` keeps the cut between complete UTF-8 characters.
+
+ADR 0002 in the implementation branch documents the versioned FNV-1a-128 encoding. It uses raw source path bytes, manual section, heading, page-wide ordinal and normalized text. A fixed test vector checks reproducibility. Timestamp changes alone leave citations stable. A changed path or an inserted earlier passage can change IDs.
+
+### Verify M1.4 locally
+
+```bash
+cargo run --example chunk -- grep 1
+cargo run --example chunk -- grep 1 -r
+cargo run --example chunk -- grep 1 -R
+cargo test --test chunk
+cargo doc --no-deps --open
+```
+
+The example lists citation metadata for the selected manual. Supply an exact flag to show its passage text. Two independent release runs on the X240 returned the same 68 IDs for `grep(1)`. The flags `-r` and `--recursive` selected the same chunk and `-R` selected a different one. The largest passage among six checked manuals was 4,092 bytes. The two full `grep(1)` runs took 0.87 and 0.89 seconds with peak RSS up to 8,392 KiB. These measurements include discovery, rendering and chunking.
+
+### Pull requests and checks
+
+M1 work accumulates on `m1-retrieval-engine`. The completed milestone goes into `main` via one PR before M2. The implementation checkout includes `CONTRIBUTING.md` and `.github/workflows/ci.yml`. All 40 local tests, formatting, Clippy and the rustdoc build passed. The workflow commands ran locally. Hosted verification starts after the workflow is pushed.
 
 ## M1.5 Persistent Tantivy index
 
-Validate a current Tantivy release against the Rust toolchain and the X240. Inspect enabled features, dependency count, clean build time and peak memory before pinning the release. Stop and report incompatible APIs or unexpectedly high costs. Record the decision in ADR 0002 and commit `Cargo.lock`.
+Validate a current Tantivy release against the Rust toolchain and the X240. Inspect enabled features, dependency count, clean build time and peak memory before pinning the release. Stop and report incompatible APIs or unexpectedly high costs. Record the decision in ADR 0003 and commit `Cargo.lock`.
 
 Implement `manrag index` and `manrag index --rebuild`. Write one document per chunk using the [proposed schema](Tantivy.md#proposed-schema). Use a private directory under `$XDG_DATA_HOME/manrag`, falling back to `~/.local/share/manrag`. Allow an isolated test directory. Build a replacement index separately and publish it only after a successful commit and reopen.
 
