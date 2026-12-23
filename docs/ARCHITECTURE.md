@@ -38,6 +38,8 @@ Ubuntu man-db / local man page files
 
 BM25 is the first retrieval backend because Linux commands are full of exact identifiers, short flags, negations, and punctuation. Dense embeddings can be evaluated later for paraphrase queries; they must measurably improve retrieval on an evaluation set before becoming a required dependency. Keep exact name/section and flags as metadata, not only tokenized natural text.
 
+The [M1 ranking decision](adr/0005-ranked-search.md) describes query limits, option matching, aliases, section comparisons and excerpts. The search library returns typed evidence. Only the CLI formats it for display.
+
 ## Chunking proposal
 
 - One manual page can contain multiple sections; chunk by logical headings and bounded text sizes.
@@ -51,7 +53,7 @@ BM25 is the first retrieval backend because Linux commands are full of exact ide
 - Discover root search paths from `manpath` and only traverse readable local directories.
 - Handle compressed pages through installed `man` rendering rather than assuming `.gz` only; handle `.so` aliases and missing targets.
 - Incremental refresh detects file changes, deleted files and package updates; never reindex everything on each query.
-- Store index under XDG data directory. `manrag index --rebuild` provides clean rebuild; a future `manrag status` reports counts, versions, and age.
+- Store the index under the XDG data directory. `manrag index` performs [incremental refresh](adr/0004-incremental-refresh.md). `manrag index --rebuild` constructs a new generation. `manrag status` reports counts, schema version, refresh time and stale sources from the committed snapshot.
 - The index must never be writable by other users as a side effect of standard execution.
 
 ## Model adapter (later milestone)

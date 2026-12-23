@@ -1,0 +1,4 @@
+[build]
+# Keep compilation and linking within the X240's memory budget.
+# Override for larger machines with cargo -j or CARGO_BUILD_JOBS.
+jobs = 1

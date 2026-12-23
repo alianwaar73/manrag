@@ -6,3 +6,6 @@
 /extracted-manpages/
 /models/
 *.gguf
+
+# Local installation and benchmark transcript
+/manragOutput.txt
