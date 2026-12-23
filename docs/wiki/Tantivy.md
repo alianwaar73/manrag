@@ -51,6 +51,14 @@ The chunk ID identifies evidence. The source fingerprint answers a different que
 
 The project pins [Tantivy 0.27.0](https://github.com/quickwit-oss/tantivy/blob/0.27.0/Cargo.toml) with `mmap` and `lz4-compression`. Memory mapping supports the on-disk index and LZ4 compresses stored documents. Source paths use raw Unix bytes so every path survives a round trip.
 
-The writer stores `manrag-v1` as the commit payload. A new reader reopens the candidate directory before publication. A version, schema or count mismatch aborts publication. After verification a single rename switches `index/current` to the new generation. This temporarily requires disk space for two indexes.
+M1.5 stored `manrag-v1` as the commit payload. A new reader reopens the candidate directory before publication. A version, schema or count mismatch aborts publication. After verification a single rename switches `index/current` to the new generation. This temporarily requires disk space for two indexes.
 
-See the [M1.5 verification steps](M1-Implementation-Plan.md#m15-persistent-tantivy-index) and [X240 measurements](Evaluation.md). M1.6 will address source and alias freshness during incremental updates.
+See the [M1.5 verification steps](M1-Implementation-Plan.md#m15-persistent-tantivy-index) and [X240 measurements](Evaluation.md).
+
+## Incremental refresh in M1.6
+
+Tantivy indexes the raw source path as an exact term. Its **postings list** identifies the documents that contain that term. A refresh counts live documents per path and reads one representative passage per source to compare the stored fingerprint, locale and qualified aliases.
+
+For a changed page, the writer waits for replacement text, deletes by exact source path and adds the new passages in one commit. Unchanged pages bypass the renderer. A small JSON commit payload carries the same schema version, the commit time and counts. The documents themselves remain the source of freshness information.
+
+See [M1.6 verification and recovery](M1-Implementation-Plan.md#m16-incremental-updates-and-status).

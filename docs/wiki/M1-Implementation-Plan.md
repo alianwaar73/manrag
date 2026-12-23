@@ -2,7 +2,7 @@
 
 # M1 implementation plan
 
-**Stage:** In progress · **Next:** M1.6 · **Target:** Offline retrieval on the ThinkPad X240
+**Stage:** In progress · **Next:** M1.7 · **Target:** Offline retrieval on the ThinkPad X240
 
 M1 should let someone ask `manrag search 'what does -r do for grep?'` and inspect the passage that explains the flag. Every result needs a manual name and section, heading, source path and stable chunk ID. Answer generation belongs to M2.
 
@@ -14,8 +14,8 @@ The [M1 task](../CODEX_TASK_01.md) defines the deliverables. This page tracks th
 - [x] [M1.2 · Discovery and aliases](#m12-discovery-and-aliases)
 - [x] [M1.3 · Rendering and normalization](#m13-rendering-and-normalization)
 - [x] [M1.4 · Section and option chunks](#m14-section-and-option-chunks) · [`adc43be`](https://github.com/alianwaar73/manrag/commit/adc43bea4d188b03201cae65de6358c27a81b927)
-- [x] [M1.5 · Persistent Tantivy index](#m15-persistent-tantivy-index)
-- [ ] [M1.6 · Incremental updates and status](#m16-incremental-updates-and-status)
+- [x] [M1.5 · Persistent Tantivy index](#m15-persistent-tantivy-index) · [`d3cee95`](https://github.com/alianwaar73/manrag/commit/d3cee959a182ab2902706eedb48ff18271ad5d15)
+- [x] [M1.6 · Incremental updates and status](#m16-incremental-updates-and-status)
 - [ ] [M1.7 · Ranked search and evaluation](#m17-ranked-search-and-evaluation)
 
 ## M1.1 CLI boundaries and data types
@@ -148,9 +148,9 @@ M1 work accumulates on `m1-retrieval-engine`. The completed milestone goes into 
 
 ## M1.5 Persistent Tantivy index
 
-**Verified locally on 22 December 2026** in the `m1-retrieval-engine` checkout. The milestone commit and hosted checks are pending.
+**Verified locally on 22 December 2026** in the `m1-retrieval-engine` checkout. [Rust CI](https://github.com/alianwaar73/manrag/actions/runs/51063841325) passed on the M1.5 push [`d3cee95`](https://github.com/alianwaar73/manrag/commit/d3cee959a182ab2902706eedb48ff18271ad5d15).
 
-The CLI streams discovered passages to Tantivy 0.27.0 with one indexing thread and a 32 MiB writer budget. Each passage becomes a document with [stored evidence and exact metadata](Tantivy.md#index-schema). Files live under `$XDG_DATA_HOME/manrag/index` or `~/.local/share/manrag/index`. Use `--data-dir DIR` for an isolated run. Repeating an initial build requires `--rebuild` until M1.6.
+The CLI streams discovered passages to Tantivy 0.27.0 with one indexing thread and a 32 MiB writer budget. Each passage becomes a document with [stored evidence and exact metadata](Tantivy.md#index-schema). Files live under `$XDG_DATA_HOME/manrag/index` or `~/.local/share/manrag/index`. Use `--data-dir DIR` for an isolated run. M1.6 extends this command to refresh existing indexes.
 
 **Rust concept.** A build owns a private staging directory and writer lock. Returning early with `?` drops those resources and removes the unfinished build. An explicit Tantivy commit persists the passages and schema version. Once the writer is gone, a new reader checks the schema, version and document count. Renaming a symlink then publishes the verified generation.
 
@@ -167,13 +167,26 @@ The CLI runs in a child process. The parent reopens the index and retrieves the 
 
 ## M1.6 Incremental updates and status
 
-Use source fingerprints to skip unchanged pages. Replace all chunks belonging to an updated source, refresh dependent aliases, and remove deleted sources only after a successful scan of their directory. Keep freshness metadata consistent with committed index contents. Report skipped or stale sources when rendering fails.
+**Verified locally on 23 December 2026.** All 55 tests passed, including six rustdoc examples. Formatting, Clippy and the API documentation build passed. The M1.6 commit and hosted run are pending.
 
-Add `manrag status` with index location, schema version, page and chunk counts, and last successful refresh. Explain recovery from a missing, corrupt or incompatible index.
+Run `manrag index` after a package change. The writer compares each source's path, metadata fingerprint, locale and resolved aliases with the committed documents. It replaces a changed page's chunks together. It removes a missing source only after enumerating its section directory successfully. An unreadable directory or a failed render can leave stale evidence, which the next scan retries.
 
-**Rust concept.** Explicit error variants allow the caller to distinguish a missing source from a permissions error and choose the correct recovery action.
+Run `manrag status` to inspect the index location, schema, page and passage counts, UTC commit time, and skipped or stale sources. Status reads the last commit. It cannot discover changes made since then. An M1.5 index gains a timestamp on the next refresh.
 
-**Done when** a second unchanged run renders zero pages, a single update leaves no old chunks, and tests cover deletion, partial scans, interruptions, lock contention and retries.
+**Rust concept.** `Option` distinguishes a missing old version from one that can be retained. `Result` lets a render error trigger a warning and retry while a writer error aborts the operation. The writer lock is released when its owner leaves scope.
+
+### Verify M1.6 locally
+
+With dependencies cached, run the following commands separately.
+
+```bash
+cargo test --locked --offline --test refresh -- --test-threads=1
+cargo test --locked --offline --test index_cli -- --test-threads=1 --nocapture
+```
+
+The [X240 checks](Evaluation.md) measured zero renders on the unchanged pass and one render on a single update. Tests cover deletion, alias changes, incomplete scans, interruption before commit, competing writers, retries and legacy metadata.
+
+For a missing index, run `manrag index`. If stale counts persist, check permissions and `manpath`. For corrupt or incompatible data, restore the intended manual roots and use `manrag index --rebuild`. Both commands accept a private `--data-dir DIR` outside Git.
 
 ## M1.7 Ranked search and evaluation
 

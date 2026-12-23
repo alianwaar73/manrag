@@ -59,3 +59,18 @@ One development-profile run per workload on 22 December 2026, with the dependenc
 The synthetic tree used 50 compressed and 50 plain copies of the demo fixture, one localized copy and 50 symlink aliases. Repeated text compresses well. These samples do not predict the size or performance of a full installation. The CLI test separately timed an exact option lookup and document fetch on an open four-document index at 0.157–0.224 ms across three reads. Ranked query performance remains unmeasured.
 
 All 50 local tests passed, including six rustdoc examples. A full-corpus release benchmark remains outstanding.
+
+## M1.6 local measurements, 23 December 2026
+
+Local development checkout on the X240 following [`d3cee95`](https://github.com/alianwaar73/manrag/commit/d3cee959a182ab2902706eedb48ff18271ad5d15). Ubuntu 26.04, Intel Core i5-4300U, 7.1 GiB RAM, more than 5 GiB available before testing, Rust 1.100.1, man-db 2.13.1 and Tantivy 0.27.0. One indexing worker, 32 MiB writer budget, no overlapping Cargo jobs. One timed run per row, no cache flush. The workload matches the M1.5 synthetic setup with 101 sources and 50 aliases. The installed sample used temporary copies of ten section 1 manuals.
+
+| Pass | Rendered | Live pages | Live passages | Time | Peak RSS (KiB) | Disk (KiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Initial synthetic index | 101 | 101 | 404 | 3.96 s | 23,184 | 84 |
+| No changes | 0 | 101 | 404 | 0.07 s | 16,880 | 84 |
+| Replace one page | 1 | 101 | 401 | 0.13 s | 22,308 | 112 |
+| Delete the replaced page | 0 | 100 | 400 | 0.08 s | 16,736 | 88 |
+| Initial installed sample | 10 | 10 | 778 | 0.94 s | 25,012 | 496 |
+| No changes to installed sample | 0 | 10 | 778 | 0.01 s | 16,452 | 496 |
+
+All measured passes had zero skipped and stale sources. GNU time reports peak individual process RSS. Disk usage includes the active generation after each commit. These samples verify incremental work and do not estimate full-corpus release performance. The [M1.6 tests](M1-Implementation-Plan.md#m16-incremental-updates-and-status) also exercise failed scans, retries and recovery.
