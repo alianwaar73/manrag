@@ -1,6 +1,6 @@
 # Releasing manrag
 
-The first planned release is **0.1.0** after M1 passes acceptance and merges into `main`. The version in [Cargo.toml](../Cargo.toml) identifies a build. Publication requires a separate tag and GitHub release. A development build can already report 0.1.0.
+The first planned release is **0.1.0**. [M1 merged in PR #1](https://github.com/alianwaar73/manrag/pull/1). The version in [Cargo.toml](../Cargo.toml) identifies a build. Publication requires a separate tag and GitHub release. A development build can already report 0.1.0.
 
 ## Choose a version
 
@@ -19,7 +19,7 @@ Major zero signals an evolving interface. The 0.x rules above are project policy
 1. Update the package version and [changelog](../CHANGELOG.md) together. For M1 retain the existing 0.1.0. Finalize the release heading with the planned date during review. Include upgrade instructions, limitations, supported platforms and any required index rebuild.
 2. Run `cargo check --offline` after a version change and review `Cargo.lock`. Commit the lockfile with the manifest. Avoid unrelated upgrades.
 3. Run the [contribution checks](../CONTRIBUTING.md#prepare-a-change) and `cargo build --locked --offline --release` sequentially. Check `target/release/manrag --version`. Exclude manual bodies, transcripts, generated indexes and model files.
-4. For M1, attach the [offline evaluation](EVALUATION.md), including the 8/10 evidence gate, citations, negative case and X240 resource use. Review the PR from `m1-retrieval-engine` into `main`. Resolve failures before merging. Use a merge commit and verify the resulting push run on `main`.
+4. Open the release PR from a topic branch into `main`. For 0.1.0, link the [offline evaluation](EVALUATION.md), including the 8/10 evidence gate, citations, negative case and X240 resource use. Resolve failures before merging. Verify the push run on the exact commit intended for release, including any fixes since the milestone merge.
 
 ## Tag and publish
 
