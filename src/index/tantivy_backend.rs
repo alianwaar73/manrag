@@ -1,11 +1,18 @@
 //! One on-disk Tantivy document per passage.
-use super::{ingest, store::Staging, IngestStats};
+mod snapshot;
+use super::{
+    ingest, refresh,
+    store::{self, BuildLock, Staging},
+    IngestStats,
+};
 use crate::{discovery, Chunk, ManPage};
+pub use snapshot::IndexStatus;
+use snapshot::Snapshot;
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use tantivy::schema::{Field, Schema, INDEXED, STORED, STRING, TEXT};
-use tantivy::{Index, ReloadPolicy, TantivyDocument};
+use tantivy::{Index, TantivyDocument, Term};
 
 const SCHEMA_VERSION: &str = "manrag-v1";
 const WRITER_BYTES: usize = 32 * 1024 * 1024;
@@ -64,21 +71,26 @@ impl Fields {
         }
         for alias in aliases {
             doc.add_text(self.alias, &alias.page_name);
-            doc.add_text(
-                self.alias_with_section,
-                format!("{}({})", alias.page_name, alias.manual_section),
-            );
+            doc.add_text(self.alias_with_section, refresh::qualified(alias));
         }
         doc
     }
 }
 
-/// Build an index from manpath roots with one indexing thread and a 32 MiB
-/// writer budget. Rendering, buffering and merging use additional memory.
+/// Read committed counts and the last refresh time without invoking man-db.
 ///
-/// Reports individual scan and rendering errors through `warn`. No usable
-/// passages, a failed commit, or an unsuccessful reopen aborts publication.
-/// Replacing a published index requires `rebuild`.
+/// An M1.5 index has no refresh timestamp until its first incremental commit.
+pub fn status(data: &Path) -> io::Result<IndexStatus> {
+    let path = store::current(data)?;
+    let (fields, schema) = Fields::schema();
+    Ok(Snapshot::open(&path, &fields, &schema, false)?.status)
+}
+
+/// Build or refresh the local index with one worker and a 32 MiB writer budget.
+///
+/// With `rebuild` set, create a separate generation and publish it only after
+/// verification. Otherwise reuse unchanged sources and retain stale evidence
+/// on individual render failures. Scan and rendering warnings go to `warn`.
 ///
 /// ```no_run
 /// use manrag::index::{build, store};
@@ -93,7 +105,39 @@ pub fn build(
     rebuild: bool,
     mut warn: impl FnMut(io::Error),
 ) -> io::Result<IngestStats> {
-    let staging = Staging::begin(data, rebuild)?;
+    let lock = BuildLock::acquire(data)?;
+    let (fields, schema) = Fields::schema();
+    if let Some(path) = lock.previous.as_deref().filter(|_| !rebuild) {
+        let snapshot = Snapshot::open(path, &fields, &schema, true).map_err(|e| {
+            io::Error::new(
+                e.kind(),
+                format!("cannot refresh index: {e}. Try index --rebuild"),
+            )
+        })?;
+        return update(
+            path,
+            snapshot.index,
+            &fields,
+            &schema,
+            Some(snapshot.sources),
+            &mut warn,
+        );
+    }
+    let staging = Staging::with_lock(lock)?;
+    let index = Index::create_in_dir(staging.path(), schema.clone()).map_err(io::Error::other)?;
+    let stats = update(staging.path(), index, &fields, &schema, None, &mut warn)?;
+    staging.publish()?;
+    Ok(stats)
+}
+
+fn update(
+    path: &Path,
+    index: Index,
+    fields: &Fields,
+    schema: &Schema,
+    previous: Option<refresh::Sources>,
+    warn: &mut impl FnMut(io::Error),
+) -> io::Result<IngestStats> {
     let scan = discovery::discover()?;
     for issue in &scan.issues {
         warn(io::Error::new(
@@ -101,56 +145,43 @@ pub fn build(
             format!("{:?}: {}", issue.path, issue.error),
         ));
     }
-    let (fields, schema) = Fields::schema();
-    let stats = {
-        let index =
-            Index::create_in_dir(staging.path(), schema.clone()).map_err(io::Error::other)?;
-        let mut writer = index
-            .writer_with_num_threads::<TantivyDocument>(1, WRITER_BYTES)
-            .map_err(io::Error::other)?;
-        let stats = ingest(
-            &scan,
-            |chunk, names| {
-                writer
-                    .add_document(fields.document(chunk, names))
-                    .map_err(io::Error::other)?;
-                Ok(())
-            },
-            warn,
-        )?;
-        // Store the format version in the same commit as the passages.
-        let mut commit = writer.prepare_commit().map_err(io::Error::other)?;
-        commit.set_payload(SCHEMA_VERSION);
-        commit.commit().map_err(io::Error::other)?;
-        writer.wait_merging_threads().map_err(io::Error::other)?;
-        stats
-    };
-    verify(staging.path(), &schema, stats.chunks)?;
-    staging.publish()?;
-    Ok(stats)
-}
-
-// Open a fresh snapshot after all writer handles have been released.
-fn verify(path: &Path, schema: &Schema, chunks: usize) -> io::Result<()> {
-    let index = Index::open_in_dir(path).map_err(io::Error::other)?;
-    let meta = index.load_metas().map_err(io::Error::other)?;
-    if meta.payload.as_deref() != Some(SCHEMA_VERSION) || &meta.schema != schema {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "index schema mismatch",
-        ));
-    }
-    let reader = index
-        .reader_builder()
-        .reload_policy(ReloadPolicy::Manual)
-        .try_into()
+    let mut writer = index
+        .writer_with_num_threads::<TantivyDocument>(1, WRITER_BYTES)
         .map_err(io::Error::other)?;
-    let count = reader.searcher().num_docs();
-    if count != chunks as u64 {
+    let write = |chunk: &Chunk<'_>, names: &[&ManPage]| {
+        writer
+            .add_document(fields.document(chunk, names))
+            .map_err(io::Error::other)?;
+        Ok(())
+    };
+    let stats = if let Some(previous) = previous {
+        refresh::apply(
+            &scan,
+            previous,
+            |path| {
+                writer.delete_term(Term::from_field_bytes(
+                    fields.path,
+                    path.as_os_str().as_bytes(),
+                ));
+            },
+            write,
+            warn,
+        )?
+    } else {
+        ingest(&scan, write, warn)?
+    };
+    let mut commit = writer.prepare_commit().map_err(io::Error::other)?;
+    let expected = IndexStatus::new(path, stats)?;
+    commit.set_payload(&serde_json::to_string(&expected)?);
+    commit.commit().map_err(io::Error::other)?;
+    writer.wait_merging_threads().map_err(io::Error::other)?;
+    drop(index);
+    let reopened = Snapshot::open(path, fields, schema, false)?;
+    if reopened.status != expected {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("expected {chunks} indexed passages, found {count}"),
+            "index verification failed",
         ));
     }
-    Ok(())
+    Ok(expected.stats)
 }

@@ -17,7 +17,13 @@ pub(crate) struct Cli {
 pub(crate) enum Commands {
     /// Check the local prerequisites and manual-page directories.
     Doctor,
-    /// Build the local full-text manual index.
+    /// Show index location, schema, counts and last refresh.
+    Status {
+        /// Read a specific manrag data directory.
+        #[arg(long, value_name = "DIR")]
+        data_dir: Option<std::path::PathBuf>,
+    },
+    /// Build the local manual index or refresh changed sources.
     Index {
         /// Replace the current index after verifying the new build.
         #[arg(long)]

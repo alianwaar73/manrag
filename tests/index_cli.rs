@@ -43,10 +43,7 @@ fn separate_cli_process_builds_reopenable_index() {
 
     let verify = |fingerprint: &str| {
         let index = Index::open_in_dir(current(&data).unwrap()).unwrap();
-        assert_eq!(
-            index.load_metas().unwrap().payload.as_deref(),
-            Some("manrag-v1")
-        );
+        assert_eq!(manrag::index::status(&data).unwrap().schema, "manrag-v1");
         let reader = index.reader().unwrap();
         let searcher = reader.searcher();
         let schema = index.schema();
@@ -101,9 +98,11 @@ fn separate_cli_process_builds_reopenable_index() {
     assert!(first.status.success(), "{first:?}");
     verify(&page.source_fingerprint);
     let old = current(&data).unwrap();
-    let duplicate = run(&[]);
-    assert!(!duplicate.status.success());
-    assert!(String::from_utf8_lossy(&duplicate.stderr).contains("--rebuild"));
+    let repeat = run(&[]);
+    assert!(repeat.status.success(), "{repeat:?}");
+    assert!(String::from_utf8_lossy(&repeat.stdout).contains("Rendered: 0  Unchanged: 1"));
+    assert_eq!(current(&data).unwrap(), old);
+    verify(&page.source_fingerprint);
     fs::write(&source, []).unwrap();
     assert!(!run(&["--rebuild"]).status.success());
     assert_eq!(current(&data).unwrap(), old);

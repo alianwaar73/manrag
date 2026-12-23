@@ -132,19 +132,15 @@ fn current_at(root: &Path) -> io::Result<PathBuf> {
     Ok(path)
 }
 
-/// Exclusive build lease. Dropping it before publication removes the unfinished build.
-pub struct Staging {
+/// One lock spans discovery, the choice of build strategy and the commit.
+pub(super) struct BuildLock {
     root: PathBuf,
-    path: PathBuf,
-    previous: Option<PathBuf>,
-    published: bool,
+    pub(super) previous: Option<PathBuf>,
     _lock: File,
 }
 
-impl Staging {
-    /// Reserve an empty directory while keeping the previous generation readable.
-    /// A second writer fails immediately. Replacing an existing index requires `rebuild`.
-    pub fn begin(data: &Path, rebuild: bool) -> io::Result<Self> {
+impl BuildLock {
+    pub(super) fn acquire(data: &Path) -> io::Result<Self> {
         let root = private_root(data)?;
         let lock = File::open(&root)?;
         lock.try_lock().map_err(|error| match error {
@@ -154,28 +150,50 @@ impl Staging {
             std::fs::TryLockError::Error(error) => error,
         })?;
         let previous = match current_at(&root) {
-            Ok(path) if rebuild => Some(path),
-            Ok(_) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::AlreadyExists,
-                    "index already exists; use index --rebuild",
-                ))
-            }
+            Ok(path) => Some(path),
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(error),
         };
+        Ok(Self {
+            root,
+            previous,
+            _lock: lock,
+        })
+    }
+}
+
+/// Exclusive build lease. Dropping it before publication removes the unfinished build.
+pub struct Staging {
+    lock: BuildLock,
+    path: PathBuf,
+    published: bool,
+}
+
+impl Staging {
+    /// Reserve an empty directory while keeping the previous generation readable.
+    /// A second writer fails immediately. Replacing an existing index requires `rebuild`.
+    pub fn begin(data: &Path, rebuild: bool) -> io::Result<Self> {
+        let lock = BuildLock::acquire(data)?;
+        if !rebuild && lock.previous.is_some() {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "index already exists",
+            ));
+        }
+        Self::with_lock(lock)
+    }
+
+    pub(super) fn with_lock(lock: BuildLock) -> io::Result<Self> {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(io::Error::other)?
             .as_nanos();
-        let path = root.join(format!("gen-{stamp}"));
+        let path = lock.root.join(format!("gen-{stamp}"));
         DirBuilder::new().mode(0o700).create(&path)?;
         Ok(Self {
-            root,
+            lock,
             path,
-            previous,
             published: false,
-            _lock: lock,
         })
     }
 
@@ -190,12 +208,12 @@ impl Staging {
         let name = self.path.file_name().expect("generation directory");
         let next = self.path.with_extension("next");
         symlink(name, &next)?;
-        if let Err(error) = fs::rename(&next, self.root.join("current")) {
+        if let Err(error) = fs::rename(&next, self.lock.root.join("current")) {
             let _ = fs::remove_file(next);
             return Err(error);
         }
         self.published = true;
-        if let Some(old) = &self.previous {
+        if let Some(old) = &self.lock.previous {
             // Publication succeeded. Cleanup failure must not report a failed rebuild.
             if let Err(error) = fs::remove_dir_all(old) {
                 eprintln!("manrag: could not remove old generation {old:?}: {error}");

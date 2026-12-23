@@ -25,6 +25,9 @@ pub struct Discovery {
     pub aliases: Vec<Alias>,
     /// Unreadable paths, invalid aliases and other incomplete parts of the scan.
     pub issues: Vec<ScanIssue>,
+    /// Section directories enumerated to completion. Individual failed entries
+    /// are still protected by [`Self::issues`] during incremental deletion.
+    pub scanned_sections: BTreeSet<PathBuf>,
 }
 
 /// A symbolic link or a small roff `.so` redirect to another discovered page.
@@ -162,10 +165,12 @@ impl Discovery {
                 return;
             }
         };
+        let mut complete = true;
         for entry in entries {
             let entry = match entry {
                 Ok(entry) => entry,
                 Err(error) => {
+                    complete = false;
                     self.issues.push(ScanIssue {
                         path: dir.into(),
                         error,
@@ -177,6 +182,9 @@ impl Discovery {
             if let Err(error) = self.visit(&path, locale, section) {
                 self.issues.push(ScanIssue { path, error });
             }
+        }
+        if section.is_some() && complete {
+            self.scanned_sections.insert(dir.into());
         }
     }
 

@@ -1,16 +1,39 @@
 //! CLI handlers for the installed man-db tools and local index.
 
 use std::error::Error;
+use std::path::PathBuf;
 use std::process::Command;
 
-pub(crate) fn index(
-    data_dir: Option<std::path::PathBuf>,
-    rebuild: bool,
-) -> Result<(), Box<dyn Error>> {
-    let data = match data_dir {
-        Some(dir) => dir,
-        None => manrag::index::store::default_data_dir()?,
-    };
+fn data_dir(dir: Option<PathBuf>) -> std::io::Result<PathBuf> {
+    dir.map_or_else(manrag::index::store::default_data_dir, Ok)
+}
+
+pub(crate) fn status(dir: Option<PathBuf>) -> Result<(), Box<dyn Error>> {
+    let data = data_dir(dir)?;
+    let info = manrag::index::status(&data).map_err(|error| match error.kind() {
+        std::io::ErrorKind::NotFound => format!("no index at {data:?}. Run manrag index first"),
+        _ => format!("cannot read index at {data:?}: {error}. Check permissions or run manrag index --rebuild"),
+    })?;
+    println!("Index: {:?}", info.location);
+    println!("Schema: {}", info.schema);
+    println!("Pages: {}\nChunks: {}", info.stats.pages, info.stats.chunks);
+    println!(
+        "Last successful refresh: {}",
+        info.last_refresh
+            .as_deref()
+            .unwrap_or("unknown (M1.5 index, run manrag index)")
+    );
+    if info.last_refresh.is_some() {
+        println!(
+            "Skipped: {}\nStale: {}\nScan issues: {}",
+            info.stats.skipped, info.stats.stale, info.stats.issues
+        );
+    }
+    Ok(())
+}
+
+pub(crate) fn index(dir: Option<PathBuf>, rebuild: bool) -> Result<(), Box<dyn Error>> {
+    let data = data_dir(dir)?;
     let stats = manrag::index::build(&data, rebuild, |warning| eprintln!("manrag: {warning}"))?;
     println!(
         "Indexed {} pages ({} chunks), skipped {} pages. Index: {:?}",
@@ -18,6 +41,10 @@ pub(crate) fn index(
         stats.chunks,
         stats.skipped,
         data.join("index/current")
+    );
+    println!(
+        "Rendered: {}  Unchanged: {}  Removed: {}  Stale: {}  Scan issues: {}",
+        stats.rendered, stats.unchanged, stats.removed, stats.stale, stats.issues
     );
     Ok(())
 }

@@ -9,7 +9,7 @@
 ## M1 — Local document ingestion and lexical retrieval
 - [x] `manrag index` discovers and safely formats local installed pages.
 - [x] Preserve manual name, section, path, heading, locale, and stable chunk ID.
-- [ ] Persist BM25 index using Tantivy with rebuild/incremental strategy.
+- [x] Persist BM25 index using Tantivy with rebuild/incremental strategy.
 - [ ] `manrag search "how do I ..."` returns ranked snippets and provenance.
 - [ ] Tested section collisions, aliases, compressed files, control chars, and malformed pages.
 - [ ] Never require LLM, network, sudo, or external daemon.
