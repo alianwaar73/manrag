@@ -136,7 +136,7 @@ fn current_at(root: &Path) -> io::Result<PathBuf> {
 pub(super) struct BuildLock {
     root: PathBuf,
     pub(super) previous: Option<PathBuf>,
-    _lock: File,
+    directory: File,
 }
 
 impl BuildLock {
@@ -149,16 +149,26 @@ impl BuildLock {
             }
             std::fs::TryLockError::Error(error) => error,
         })?;
-        let previous = match current_at(&root) {
+        // Install the guard before reading metadata so errors also unlock.
+        let mut guard = Self {
+            root,
+            previous: None,
+            directory: lock,
+        };
+        guard.previous = match current_at(&guard.root) {
             Ok(path) => Some(path),
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(error),
         };
-        Ok(Self {
-            root,
-            previous,
-            _lock: lock,
-        })
+        Ok(guard)
+    }
+}
+
+impl Drop for BuildLock {
+    fn drop(&mut self) {
+        // A concurrent fork can briefly share this open file description.
+        // Closing only our descriptor would leave the child holding the lock.
+        let _ = self.directory.unlock();
     }
 }
 
@@ -234,6 +244,23 @@ impl Drop for Staging {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dropping_writer_releases_lock_even_with_a_duplicate_descriptor() -> io::Result<()> {
+        let data = env::temp_dir().join(format!("manrag-lock-test-{}", std::process::id()));
+        DirBuilder::new().mode(0o700).create(&data)?;
+        let first = BuildLock::acquire(&data)?;
+        // Model the descriptor inherited by a child between fork and exec.
+        let inherited = first.directory.try_clone()?;
+        assert!(
+            matches!(BuildLock::acquire(&data), Err(e) if e.kind() == io::ErrorKind::WouldBlock)
+        );
+        drop(first);
+        let second = BuildLock::acquire(&data).map(drop);
+        drop(inherited);
+        fs::remove_dir_all(&data)?;
+        second
+    }
 
     #[test]
     fn absolute_xdg_takes_priority_over_home() {

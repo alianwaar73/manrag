@@ -1,7 +1,7 @@
 # manrag — Local Linux Man-page Assistant
 
 **Project kickoff: 12 November 2026**  
-**Status** M1.7 adds offline ranked search with citations. The first release, 0.1.0, is pending review. Answer generation belongs to M2.
+**Status** [M1 merged](https://github.com/alianwaar73/manrag/pull/1) with offline ranked search and citations. The first release, 0.1.0, is pending. Answer generation belongs to M2.
 
 `manrag` aims to explain installed Linux manual pages in natural language, fully offline at runtime, with auditable citations into the exact local manuals used. Designed first for an older Ubuntu laptop and ultimately as a publicly installable, production-grade Rust utility.
 
@@ -138,10 +138,10 @@ Sources: find(1) > TESTS, find(1) > EXAMPLES, ...
 
 ## Repository workflow
 
-See [Contributing](CONTRIBUTING.md), the [release guide](docs/RELEASING.md) and the [changelog](CHANGELOG.md). The first planned release is **0.1.0** after M1 acceptance.
+See [Contributing](CONTRIBUTING.md), the [project wiki](https://github.com/alianwaar73/manrag/wiki), the [release guide](docs/RELEASING.md) and the [changelog](CHANGELOG.md).
 
 1. Develop locally on Ubuntu with Codex CLI under the checked-in `AGENTS.md`.
-2. Push small PRs/commits for each acceptance-tested milestone.
+2. Open a focused pull request from a topic branch into `main`.
 3. Publish a release after installation, offline-mode, performance, and citation evaluation pass.
 
 **Notes:** The app's offline requirement does not imply Codex CLI works offline; Codex may use a remote model during development. No LLM model weights or extracted system manual pages should be checked into this repository. Manual-page text is installed from third-party packages and retains its source license.

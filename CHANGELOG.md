@@ -10,6 +10,10 @@ First planned GitHub source release for Linux on x86_64. See the [release checkl
 - Build, refresh, inspect and rebuild a private local Tantivy index. Preserve separate providers, translations, aliases and manual sections.
 - Retrieve passages with heading, source path and stable chunk ID using `search`. Match option spellings exactly, including case.
 
+### Fixed
+
+- Release the index writer lock promptly even when another process still has a copy of the directory handle.
+
 ### Compatibility
 
 - The existing `manrag-v1` index is supported. Run `manrag index` to refresh local evidence after package changes.

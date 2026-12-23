@@ -1,10 +1,10 @@
 # Roadmap and acceptance gates
 
-## M0 — Project scaffold (included; verify locally)
+## M0 — Project scaffold
 - [x] Rust CLI source with `doctor`, `page`, `find`.
 - [x] Architecture, development rules, roadmap, GitHub CI template, and baseline tests.
-- [ ] Verify `cargo fmt`, `cargo clippy`, `cargo test` on target X240.
-- [ ] Create local Git repository and publish controlled GitHub remote.
+- [x] Verify `cargo fmt`, `cargo clippy`, `cargo test` on target X240.
+- [x] Create local Git repository and publish controlled GitHub remote.
 
 ## M1 — Local document ingestion and lexical retrieval
 - [x] `manrag index` discovers and safely formats local installed pages.
@@ -14,7 +14,7 @@
 - [x] Tested section collisions, aliases, compressed files, control chars, and malformed pages.
 - [x] Never require LLM, network, sudo, or external daemon.
 
-The [local evaluation](EVALUATION.md) records results and limitations. The M1 pull request, merge checks and [0.1.0 release](RELEASING.md) remain pending.
+The [local evaluation](EVALUATION.md) records results and limitations. [PR #1](https://github.com/alianwaar73/manrag/pull/1) merged into `main` and the [merge checks](https://github.com/alianwaar73/manrag/actions/runs/51378833464) passed. The [0.1.0 release](RELEASING.md) remains pending.
 
 **Acceptance:** with network disconnected, return useful ranked evidence for 8/10 baseline questions about `find`, `grep`, `tar`, `chmod`, `journalctl`, `systemctl`, `rsync`, and `ssh`; inspect exact source paths. This is an exploratory gate, not a performance claim.
 

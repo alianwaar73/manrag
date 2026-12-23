@@ -2,9 +2,9 @@ name: Rust CI
 
 "on":
   pull_request:
-    branches: [main, m1-retrieval-engine]
+    branches: [main]
   push:
-    branches: [main, m1-retrieval-engine]
+    branches: [main]
     tags: ['v*']
 
 permissions:
