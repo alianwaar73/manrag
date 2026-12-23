@@ -57,6 +57,8 @@ The job uses a read-only token and synthetic test data. It fetches locked depend
 
 ## Merge and follow up
 
+Follow the [release guide](docs/RELEASING.md) for version selection, tag checks and publication. The first planned release is `v0.1.0` from the completed M1 merge on `main`.
+
 - Check the final diff, review conversations and latest **Rust checks** result. Where repository rulesets are available, require pull requests and the **Rust checks** status on `main` after its first successful run.
 - For a focused topic PR, merge into `m1-retrieval-engine` and delete the topic branch once its work is included.
 - For the milestone PR, attach the [offline evaluation](docs/EVALUATION.md), including the 8-of-10 evidence target, citation checks and X240 measurements. Verify the M1 [task deliverables](docs/CODEX_TASK_01.md). Use **Create a merge commit** to retain the individual M1 commits on `main`.

@@ -17,6 +17,17 @@ pub(crate) struct Cli {
 pub(crate) enum Commands {
     /// Check the local prerequisites and manual-page directories.
     Doctor,
+    /// Search indexed passages for words, exact flags or names like printf(3).
+    Search {
+        /// A single quoted query. Use -- before a query beginning with a hyphen.
+        query: String,
+        /// Maximum number of passages to print (1 to 20).
+        #[arg(short, long, default_value_t = 5, value_parser = clap::value_parser!(u8).range(1..=20))]
+        limit: u8,
+        /// Read a specific manrag data directory.
+        #[arg(long, value_name = "DIR")]
+        data_dir: Option<std::path::PathBuf>,
+    },
     /// Show index location, schema, counts and last refresh.
     Status {
         /// Read a specific manrag data directory.

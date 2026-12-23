@@ -8,6 +8,7 @@ pub mod store;
 mod tantivy_backend;
 
 pub use tantivy_backend::{build, status, IndexStatus};
+pub(crate) use tantivy_backend::{open_searcher, Fields};
 
 use crate::{discovery::Discovery, Chunk, ManPage};
 use serde::{Deserialize, Serialize};

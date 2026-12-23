@@ -10,6 +10,11 @@ fn main() {
     let cli = Cli::parse();
     let result = match cli.command {
         Commands::Doctor => commands::doctor(),
+        Commands::Search {
+            query,
+            limit,
+            data_dir,
+        } => commands::search(data_dir, &query, limit),
         Commands::Index { rebuild, data_dir } => commands::index(data_dir, rebuild),
         Commands::Status { data_dir } => commands::status(data_dir),
         Commands::Page { name, section } => commands::page(&name, section.as_deref()),

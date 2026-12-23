@@ -8,6 +8,7 @@
 //! Iterate over [`chunk::chunks`] to consume one passage at a time.
 //! To write all discovered passages to a persistent Tantivy index, use
 //! [`index::build`] with [`index::store::default_data_dir`] or a private directory.
+//! Use [`search::search`] for ranked evidence from that index.
 
 pub mod chunk;
 pub mod discovery;
@@ -15,5 +16,6 @@ pub mod index;
 mod man;
 pub mod normalize;
 pub mod render;
+pub mod search;
 
 pub use man::{Chunk, ManPage};

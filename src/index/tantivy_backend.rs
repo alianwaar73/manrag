@@ -17,19 +17,26 @@ use tantivy::{Index, TantivyDocument, Term};
 const SCHEMA_VERSION: &str = "manrag-v1";
 const WRITER_BYTES: usize = 32 * 1024 * 1024;
 
-struct Fields {
-    name: Field,
-    section: Field,
-    heading: Field,
-    content: Field,
-    path: Field,
-    locale: Field,
-    id: Field,
+pub(crate) struct Fields {
+    pub name: Field,
+    pub section: Field,
+    pub heading: Field,
+    pub content: Field,
+    pub path: Field,
+    pub locale: Field,
+    pub id: Field,
     ordinal: Field,
     fingerprint: Field,
-    options: Field,
-    alias: Field,
-    alias_with_section: Field,
+    pub options: Field,
+    pub alias: Field,
+    pub alias_with_section: Field,
+}
+
+pub(crate) fn open_searcher(data: &Path) -> io::Result<(tantivy::Searcher, Fields)> {
+    let path = store::current(data)?;
+    let (fields, schema) = Fields::schema();
+    let (searcher, _) = Snapshot::reader(&path, &schema)?;
+    Ok((searcher, fields))
 }
 
 impl Fields {

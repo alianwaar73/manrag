@@ -65,7 +65,9 @@ pub(super) struct Snapshot {
 }
 
 impl Snapshot {
-    pub fn open(path: &Path, fields: &Fields, schema: &Schema, refresh: bool) -> io::Result<Self> {
+    // Search needs only the snapshot. Even an M1.5 index must not trigger
+    // a walk of the source dictionary just to answer one query.
+    pub fn reader(path: &Path, schema: &Schema) -> io::Result<(Searcher, Option<IndexStatus>)> {
         let index = Index::open_in_dir(path).map_err(io::Error::other)?;
         let meta = index.load_metas().map_err(io::Error::other)?;
         if &meta.schema != schema {
@@ -82,39 +84,45 @@ impl Snapshot {
             .map_err(io::Error::other)?;
         let searcher = reader.searcher();
         let chunks = searcher.num_docs() as usize;
-        // Legacy commits only carried a version tag. Recover their actual
-        // counts without rendering any pages or changing the index.
-        let sources = if refresh || payload == SCHEMA_VERSION {
-            live_sources(&searcher, fields)?
-        } else {
-            Sources::new()
-        };
-        let mut status = if payload == SCHEMA_VERSION {
-            IndexStatus {
-                location: path.into(),
-                schema: SCHEMA_VERSION.into(),
-                last_refresh: None,
-                stats: IngestStats {
-                    pages: sources.len(),
-                    chunks,
-                    ..Default::default()
-                },
-            }
-        } else {
-            serde_json::from_str(payload).map_err(|_| invalid("invalid commit metadata"))?
-        };
+        if payload == SCHEMA_VERSION {
+            return Ok((searcher, None));
+        }
+        let mut status: IndexStatus =
+            serde_json::from_str(payload).map_err(|_| invalid("invalid commit metadata"))?;
         status.location = path.into();
         if status.schema != SCHEMA_VERSION {
             return Err(invalid("incompatible schema version"));
         }
-        if status.stats.chunks != chunks
-            || status.stats.pages > chunks
-            || (refresh && status.stats.pages != sources.len())
-        {
+        if status.stats.chunks != chunks || status.stats.pages > chunks {
+            return Err(invalid("committed page or chunk count mismatch"));
+        }
+        Ok((searcher, Some(status)))
+    }
+
+    pub fn open(path: &Path, fields: &Fields, schema: &Schema, refresh: bool) -> io::Result<Self> {
+        let (searcher, status) = Self::reader(path, schema)?;
+        // Legacy commits only carried a version tag. Recover their actual
+        // counts without rendering any pages or changing the index.
+        let sources = if refresh || status.is_none() {
+            live_sources(&searcher, fields)?
+        } else {
+            Sources::new()
+        };
+        let status = status.unwrap_or_else(|| IndexStatus {
+            location: path.into(),
+            schema: SCHEMA_VERSION.into(),
+            last_refresh: None,
+            stats: IngestStats {
+                pages: sources.len(),
+                chunks: searcher.num_docs() as usize,
+                ..Default::default()
+            },
+        });
+        if refresh && status.stats.pages != sources.len() {
             return Err(invalid("committed page or chunk count mismatch"));
         }
         Ok(Self {
-            index,
+            index: searcher.index().clone(),
             status,
             sources,
         })

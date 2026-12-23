@@ -38,6 +38,8 @@ Ubuntu man-db / local man page files
 
 BM25 is the first retrieval backend because Linux commands are full of exact identifiers, short flags, negations, and punctuation. Dense embeddings can be evaluated later for paraphrase queries; they must measurably improve retrieval on an evaluation set before becoming a required dependency. Keep exact name/section and flags as metadata, not only tokenized natural text.
 
+The [M1 ranking decision](adr/0005-ranked-search.md) describes query limits, option matching, aliases, section comparisons and excerpts. The search library returns typed evidence. Only the CLI formats it for display.
+
 ## Chunking proposal
 
 - One manual page can contain multiple sections; chunk by logical headings and bounded text sizes.

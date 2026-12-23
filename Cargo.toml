@@ -3,7 +3,7 @@ name = "manrag"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Offline-first Linux manual-page assistant (development scaffold)"
+description = "Offline full-text search of installed Linux manual pages with cited passages"
 readme = "README.md"
 
 [dependencies]

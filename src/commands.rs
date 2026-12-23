@@ -8,6 +8,51 @@ fn data_dir(dir: Option<PathBuf>) -> std::io::Result<PathBuf> {
     dir.map_or_else(manrag::index::store::default_data_dir, Ok)
 }
 
+pub(crate) fn search(dir: Option<PathBuf>, query: &str, limit: u8) -> Result<(), Box<dyn Error>> {
+    let data = data_dir(dir)?;
+    let results =
+        manrag::search::search(&data, query, limit.into()).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => format!("no index at {data:?}. Run manrag index first"),
+            std::io::ErrorKind::InvalidInput => e.to_string(),
+            _ => format!("cannot search {data:?}: {e}. Check permissions and manrag status"),
+        })?;
+    if results.is_empty() {
+        if query
+            .split_whitespace()
+            .any(|s| s.trim_start_matches(['"', '\'', '`']).starts_with('-'))
+        {
+            println!("No exact indexed option match for this query.");
+        } else {
+            println!("No matching passages.");
+        }
+        return Ok(());
+    }
+    for (position, hit) in results.iter().enumerate() {
+        let alias = hit
+            .matched_alias
+            .as_ref()
+            .map(|name| format!(" via {name}"))
+            .unwrap_or_default();
+        let locale = hit
+            .locale
+            .as_ref()
+            .map(|s| format!(" [{s}]"))
+            .unwrap_or_default();
+        let title = format!(
+            "{}({}){alias}{locale} > {}",
+            hit.page_name, hit.manual_section, hit.heading
+        );
+        println!("{}. {}", position + 1, printable(&title));
+        println!("   {}", printable(&hit.snippet));
+        println!("   {:?} | {}", hit.source_path, printable(&hit.chunk_id));
+    }
+    Ok(())
+}
+
+fn printable(text: &str) -> String {
+    text.chars().filter(|ch| !ch.is_control()).collect()
+}
+
 pub(crate) fn status(dir: Option<PathBuf>) -> Result<(), Box<dyn Error>> {
     let data = data_dir(dir)?;
     let info = manrag::index::status(&data).map_err(|error| match error.kind() {
