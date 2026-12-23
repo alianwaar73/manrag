@@ -15,7 +15,7 @@ The [M1 task](../CODEX_TASK_01.md) defines the deliverables. This page tracks th
 - [x] [M1.3 · Rendering and normalization](#m13-rendering-and-normalization)
 - [x] [M1.4 · Section and option chunks](#m14-section-and-option-chunks) · [`adc43be`](https://github.com/alianwaar73/manrag/commit/adc43bea4d188b03201cae65de6358c27a81b927)
 - [x] [M1.5 · Persistent Tantivy index](#m15-persistent-tantivy-index) · [`d3cee95`](https://github.com/alianwaar73/manrag/commit/d3cee959a182ab2902706eedb48ff18271ad5d15)
-- [x] [M1.6 · Incremental updates and status](#m16-incremental-updates-and-status)
+- [x] [M1.6 · Incremental updates and status](#m16-incremental-updates-and-status) · [`04c0b71`](https://github.com/alianwaar73/manrag/commit/04c0b716463f4d710fc9dcbe440914913b42efc5)
 - [ ] [M1.7 · Ranked search and evaluation](#m17-ranked-search-and-evaluation)
 
 ## M1.1 CLI boundaries and data types
@@ -167,7 +167,7 @@ The CLI runs in a child process. The parent reopens the index and retrieves the 
 
 ## M1.6 Incremental updates and status
 
-**Verified locally on 23 December 2026.** All 55 tests passed, including six rustdoc examples. Formatting, Clippy and the API documentation build passed. The M1.6 commit and hosted run are pending.
+**Verified locally on 23 December 2026.** All 55 tests passed, including six rustdoc examples. Formatting, Clippy and the API documentation build passed. [Rust CI](https://github.com/alianwaar73/manrag/actions/runs/51336354283) passed on the M1.6 push [`04c0b71`](https://github.com/alianwaar73/manrag/commit/04c0b716463f4d710fc9dcbe440914913b42efc5).
 
 Run `manrag index` after a package change. The writer compares each source's path, metadata fingerprint, locale and resolved aliases with the committed documents. It replaces a changed page's chunks together. It removes a missing source only after enumerating its section directory successfully. An unreadable directory or a failed render can leave stale evidence, which the next scan retries.
 

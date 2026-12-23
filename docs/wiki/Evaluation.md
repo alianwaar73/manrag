@@ -74,3 +74,11 @@ Local development checkout on the X240 following [`d3cee95`](https://github.com/
 | No changes to installed sample | 0 | 10 | 778 | 0.01 s | 16,452 | 496 |
 
 All measured passes had zero skipped and stale sources. GNU time reports peak individual process RSS. Disk usage includes the active generation after each commit. These samples verify incremental work and do not estimate full-corpus release performance. The [M1.6 tests](M1-Implementation-Plan.md#m16-incremental-updates-and-status) also exercise failed scans, retries and recovery.
+
+## Local readiness check before M1.7
+
+On 23 December 2026 the X240 built [M1.6](https://github.com/alianwaar73/manrag/commit/04c0b716463f4d710fc9dcbe440914913b42efc5) offline in development and release profiles. All 55 tests, formatting, Clippy, rustdoc and [Rust CI](https://github.com/alianwaar73/manrag/actions/runs/51336354283) passed. The release build used one low-priority Cargo job and a partially populated build cache. It took 263.74 seconds with peak process RSS of 994,916 KiB. The lowest sampled available memory was 4,436,848 KiB.
+
+The release binary indexed private temporary copies of the ten source manuals needed for the cases above, preserving two command aliases. Both sections of printf were available. The initial run took 0.85 seconds at 21,700 KiB peak process RSS. The unchanged pass took 0.01 seconds at 12,036 KiB and rendered zero sources. Neither pass reported stale pages, skipped sources or scan errors.
+
+All 1,121 stored passages had distinct chunk IDs and complete citation fields. The indexed option fields included the expected test flags with their original case. The invented negative-case flag was absent. The temporary index occupied 800 KiB. These checks establish input coverage only. The full-corpus ranked evaluation remains pending.
