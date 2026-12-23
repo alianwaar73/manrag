@@ -145,3 +145,5 @@ See [Contributing](CONTRIBUTING.md), the [release guide](docs/RELEASING.md) and 
 3. Publish a release after installation, offline-mode, performance, and citation evaluation pass.
 
 **Notes:** The app's offline requirement does not imply Codex CLI works offline; Codex may use a remote model during development. No LLM model weights or extracted system manual pages should be checked into this repository. Manual-page text is installed from third-party packages and retains its source license.
+
+**Disclaimer:** This is a work-in-progress project and being developed using codex-cli.
