@@ -1,9 +1,24 @@
 # manrag — Local Linux Man-page Assistant
 
 **Project kickoff: 12 November 2026**  
-**Status** [M1 merged](https://github.com/alianwaar73/manrag/pull/1) with offline ranked search and citations. The first release, 0.1.0, is pending. Answer generation belongs to M2.
+**Version 0.1.0** brings offline ranked search with citations. [See the changelog](CHANGELOG.md) for compatibility and limitations.
 
 `manrag` aims to explain installed Linux manual pages in natural language, fully offline at runtime, with auditable citations into the exact local manuals used. Designed first for an older Ubuntu laptop and ultimately as a publicly installable, production-grade Rust utility.
+
+## Install manrag 0.1.0
+
+On x86_64 Linux, start with [Rust, a build toolchain, Git and man-db](#ubuntu-2604-development-setup). The first build may need network access to fetch dependencies. Indexing and search run offline.
+
+```bash
+git clone --branch v0.1.0 --depth 1 https://github.com/alianwaar73/manrag.git manrag-0.1.0
+cd manrag-0.1.0
+cargo install --path . --locked -j 1
+manrag doctor
+manrag index
+manrag search 'what does -r do for grep?'
+```
+
+Ensure Cargo's binary directory (typically `~/.cargo/bin`) is on your PATH. If replacing a development build labeled 0.1.0, add `--force` to the install command. Existing `manrag-v1` indexes remain compatible.
 
 ## Non-negotiable goals
 

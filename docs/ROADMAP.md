@@ -14,7 +14,7 @@
 - [x] Tested section collisions, aliases, compressed files, control chars, and malformed pages.
 - [x] Never require LLM, network, sudo, or external daemon.
 
-The [local evaluation](EVALUATION.md) records results and limitations. [PR #1](https://github.com/alianwaar73/manrag/pull/1) merged into `main` and the [merge checks](https://github.com/alianwaar73/manrag/actions/runs/51378833464) passed. The [0.1.0 release](RELEASING.md) remains pending.
+The [local evaluation](EVALUATION.md) records results and limitations. [PR #1](https://github.com/alianwaar73/manrag/pull/1) merged into `main` and the [merge checks](https://github.com/alianwaar73/manrag/actions/runs/51378833464) passed. See the [0.1.0 changelog](../CHANGELOG.md) for the scope and limitations of the first release.
 
 **Acceptance:** with network disconnected, return useful ranked evidence for 8/10 baseline questions about `find`, `grep`, `tar`, `chmod`, `journalctl`, `systemctl`, `rsync`, and `ssh`; inspect exact source paths. This is an exploratory gate, not a performance claim.
 

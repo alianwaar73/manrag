@@ -1,6 +1,6 @@
 # Releasing manrag
 
-The first planned release is **0.1.0**. [M1 merged in PR #1](https://github.com/alianwaar73/manrag/pull/1). The version in [Cargo.toml](../Cargo.toml) identifies a build. Publication requires a separate tag and GitHub release. A development build can already report 0.1.0.
+This guide uses **0.1.0** as the first release example. [M1 merged in PR #1](https://github.com/alianwaar73/manrag/pull/1). The version in [Cargo.toml](../Cargo.toml) identifies a build. Publication requires a separate tag and GitHub release. A development build can already report 0.1.0.
 
 ## Choose a version
 
