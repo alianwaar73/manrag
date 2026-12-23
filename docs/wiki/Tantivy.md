@@ -23,7 +23,7 @@ An **inverted index** maps each term to the documents that contain it. Here, `se
 1. **Indexing.** Discover a source, render it locally, normalize the text, split it into chunks and pass each document to an `IndexWriter`. A commit publishes the changes. Release page buffers as the pipeline moves on.
 2. **Searching.** An `IndexReader` provides a searchable snapshot. A `Searcher` runs a query and a collector such as `TopDocs` selects the best matches. Read the stored fields of those hits to print passages and citations.
 
-A search should open the existing index without walking or rendering the manuals. The existing `find` command continues to use `apropos` for name and description searches.
+A search opens the existing index without walking or rendering the manuals. The existing `find` command continues to use `apropos` for name and description searches.
 
 ## Why flags need special handling
 
@@ -62,3 +62,11 @@ Tantivy indexes the raw source path as an exact term. Its **postings list** iden
 For a changed page, the writer waits for replacement text, deletes by exact source path and adds the new passages in one commit. Unchanged pages bypass the renderer. A small JSON commit payload carries the same schema version, the commit time and counts. The documents themselves remain the source of freshness information.
 
 See [M1.6 verification and recovery](M1-Implementation-Plan.md#m16-incremental-updates-and-status).
+
+## Ranked search in M1.7
+
+A query for an option illustrates why BM25 alone needs help. Plain text analysis can strip leading dashes and fold case. That would make two different options look the same.
+
+The searcher reads a single committed snapshot. Exact option fields preserve the distinction between `-r` and `-R`. Explicit references such as `printf(1)` and `printf(3)` create separate result lists that the library alternates. The library also recognizes command aliases and suggests a few related terms for common English questions.
+
+The ranking rules and their tradeoffs are recorded in ADR 0005 in the M1.7 checkout. The [X240 evaluation](Evaluation.md#m17-ranked-search-23-december-2026) checks both relevance and citation accuracy.

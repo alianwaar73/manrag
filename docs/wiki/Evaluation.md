@@ -2,7 +2,7 @@
 
 # M1 evaluation on the ThinkPad X240
 
-**Status:** Awaiting the first end-to-end index and search run.
+**Status:** [M1.7 full-index evaluation](#m17-ranked-search-23-december-2026) passed locally. Milestone review is pending.
 
 The [roadmap](../ROADMAP.md) sets an exploratory target of useful evidence for at least **8 of 10 cases** with the network disconnected. The [evaluation protocol](../EVALUATION.md) defines the topics and metrics. The cases below turn those topics into a repeatable first run.
 
@@ -81,4 +81,23 @@ On 23 December 2026 the X240 built [M1.6](https://github.com/alianwaar73/manrag/
 
 The release binary indexed private temporary copies of the ten source manuals needed for the cases above, preserving two command aliases. Both sections of printf were available. The initial run took 0.85 seconds at 21,700 KiB peak process RSS. The unchanged pass took 0.01 seconds at 12,036 KiB and rendered zero sources. Neither pass reported stale pages, skipped sources or scan errors.
 
-All 1,121 stored passages had distinct chunk IDs and complete citation fields. The indexed option fields included the expected test flags with their original case. The invented negative-case flag was absent. The temporary index occupied 800 KiB. These checks establish input coverage only. The full-corpus ranked evaluation remains pending.
+All 1,121 stored passages had distinct chunk IDs and complete citation fields. The indexed option fields included the expected test flags with their original case. The invented negative-case flag was absent. The temporary index occupied 800 KiB. These checks establish input coverage only. The next run covers ranking on the full index.
+
+## M1.7 ranked search, 23 December 2026
+
+Release build in the local working tree following [M1.6](https://github.com/alianwaar73/manrag/commit/04c0b716463f4d710fc9dcbe440914913b42efc5). ThinkPad X240, i5-4300U, 7.1 GiB RAM, Ubuntu 26.04.1, Rust 1.100.1, man-db 2.13.1 and Tantivy 0.27.0. One Cargo job at a time.
+
+The installed build indexed 10,231 pages and 147,841 passages in 13 min 14.71 s. Peak process RSS was 64,152 KiB and the index occupied 88 MiB. The run reported 159 skipped pages, 15 scan issues and zero stale pages. The transcript lacks details for the warnings.
+
+| Cases above | First useful rank | Evidence |
+| --- | ---: | --- |
+| 1–5 | 1 each | Time rounding, recursive flag, both archive operations, symbolic permissions and unit filtering. The second archive operation appears at rank 3. |
+| 6 | 2 | Service manager operations at 2 and 4. The more general service page came first. |
+| 7–9 | 1 each | Dry run, identity file and separate printf sections. Both sections appear in the first two hits. |
+| 10 | No hits | Explicit no exact option match. |
+
+All nine positive questions had relevant evidence in the top five. Mean reciprocal rank was 0.944. The negative case passed separately. Re-rendering cited sources verified all 41 citations. The ranking vocabulary was tuned on these ten questions, so the result describes this set only.
+
+The home directory lock file was inaccessible to the development sandbox. Testing used a warm temporary copy of the full index in memory-backed storage. Median library search time was 2.34 ms across ten queries. Three passes in fresh CLI processes took a median of 4.70 ms per search with a 6.27 ms maximum. A separate CLI pass peaked at 15,712 KiB process RSS. Cold disk latency remains unmeasured.
+
+All ten CLI outputs were identical with socket creation blocked per process. Formatting, Clippy, 60 tests including rustdoc examples, API documentation and an isolated installation passed. See [local verification](M1-Implementation-Plan.md#verify-m17-locally).

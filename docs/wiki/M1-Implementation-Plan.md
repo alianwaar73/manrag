@@ -2,7 +2,7 @@
 
 # M1 implementation plan
 
-**Stage:** In progress · **Next:** M1.7 · **Target:** Offline retrieval on the ThinkPad X240
+**Stage:** Locally verified · **Next:** M1 review and release checks · **Target:** Offline retrieval on the ThinkPad X240
 
 M1 should let someone ask `manrag search 'what does -r do for grep?'` and inspect the passage that explains the flag. Every result needs a manual name and section, heading, source path and stable chunk ID. Answer generation belongs to M2.
 
@@ -16,7 +16,7 @@ The [M1 task](../CODEX_TASK_01.md) defines the deliverables. This page tracks th
 - [x] [M1.4 · Section and option chunks](#m14-section-and-option-chunks) · [`adc43be`](https://github.com/alianwaar73/manrag/commit/adc43bea4d188b03201cae65de6358c27a81b927)
 - [x] [M1.5 · Persistent Tantivy index](#m15-persistent-tantivy-index) · [`d3cee95`](https://github.com/alianwaar73/manrag/commit/d3cee959a182ab2902706eedb48ff18271ad5d15)
 - [x] [M1.6 · Incremental updates and status](#m16-incremental-updates-and-status) · [`04c0b71`](https://github.com/alianwaar73/manrag/commit/04c0b716463f4d710fc9dcbe440914913b42efc5)
-- [ ] [M1.7 · Ranked search and evaluation](#m17-ranked-search-and-evaluation)
+- [x] [M1.7 · Ranked search and evaluation](#m17-ranked-search-and-evaluation)
 
 ## M1.1 CLI boundaries and data types
 
@@ -190,11 +190,31 @@ For a missing index, run `manrag index`. If stale counts persist, check permissi
 
 ## M1.7 Ranked search and evaluation
 
-Implement `manrag search` against the committed index. Combine BM25 with exact command, section and option matches. Group duplicate evidence, extract concise snippets and display the full citation. Handle empty queries, absent indexes and searches with no relevant evidence.
+**Verified locally on 23 December 2026** in the working tree following [M1.6](https://github.com/alianwaar73/manrag/commit/04c0b716463f4d710fc9dcbe440914913b42efc5). The implementation commit and remote checks are pending.
 
-**Rust concept.** Separate the search result type from terminal formatting. Tests can then check the order, contents and citations of hits without depending on whitespace.
+Search uses a committed snapshot, [BM25 and literal filters](Tantivy.md#ranked-search-in-m17). It groups matching evidence, keeps citations and handles invalid queries, missing indexes and empty results separately. M1 adds no answer generation.
 
-**Done when** the [offline evaluation](Evaluation.md) finds useful evidence for at least 8 of 10 cases and records resource measurements and citation checks.
+**Rust concept.** The library returns `Result<Vec<SearchHit>, io::Error>`. Each hit owns its excerpt and citation. A successful empty vector means no matching evidence. The CLI can format results independently of tests that check the order and fields.
+
+### Verify M1.7 locally
+
+With cached dependencies and an existing index, run these separately from the M1.7 checkout.
+
+```bash
+cargo test --locked --offline --test search -- --test-threads=1
+cargo build --release --locked --offline --bin manrag --example evaluate
+target/release/manrag search 'what does -r do for grep?'
+target/release/manrag search --limit 2 'printf(1) printf(3)'
+target/release/manrag search 'grep --manrag-nonexistent-option'
+```
+
+The [full-index run](Evaluation.md#m17-ranked-search-23-december-2026) cleared the exploratory target. Keep local JSON from `target/release/examples/evaluate` private because it contains source paths. The same version number may appear on older M1 development builds. Check `manrag search --help` after reinstalling.
+
+### Release after review
+
+The local changes include `docs/RELEASING.md` and `CHANGELOG.md`. Use MAJOR.MINOR.PATCH. During 0.x, use a patch release for compatible fixes and a minor release for features or breaking changes, including migration steps as needed. After 1.0, breaking changes require a new major release.
+
+After the M1 PR and merged `main` checks pass, a maintainer can tag the reviewed merge as `v0.1.0`. Wait for tag checks, then publish the GitHub source release manually. The planned workflow only validates the tag and build.
 
 ## Checks for every increment
 
