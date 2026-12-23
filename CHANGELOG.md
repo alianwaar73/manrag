@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 — 2026-12-23
 
-First planned GitHub source release for Linux on x86_64. See the [release checklist](docs/RELEASING.md).
+First source release for x86_64 Linux, tested on Ubuntu 26.04. [Install from source](README.md#install-manrag-010) and see the [X240 evaluation](docs/EVALUATION.md).
 
 ### Added
 
@@ -18,3 +18,9 @@ First planned GitHub source release for Linux on x86_64. See the [release checkl
 
 - The existing `manrag-v1` index is supported. Run `manrag index` to refresh local evidence after package changes.
 - Retrieval uses installed manuals and runs offline. Answer generation is outside this release.
+- To replace a development build that already reports 0.1.0, add `--force` to `cargo install --path . --locked` in the tagged checkout.
+
+### Known limitations
+
+- Coverage depends on installed manuals and successful rendering. Check `manrag status` for skipped and stale pages.
+- The English ranking vocabulary is limited. A missing option match does not establish whether a command supports that option.
